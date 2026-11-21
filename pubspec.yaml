@@ -1,0 +1,25 @@
+name: onecounter
+description: "1counter, a local multi-counter and activity log."
+publish_to: 'none'
+version: 1.0.2+7002
+
+environment:
+  sdk: ^3.13.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  file_picker: 10.3.10
+  path_provider: 2.1.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon.png
