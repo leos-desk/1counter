@@ -44,6 +44,7 @@ class _CounterStatsState extends State<CounterStats> {
 
   @override
   Widget build(BuildContext context) {
+    WidgetCounterChanges.watch(context);
     final data = widget.data;
     final palette = Theme.of(context).colorScheme;
     final active = data.counters.where((c) => !c.archived).toList();
@@ -101,7 +102,7 @@ class _CounterStatsState extends State<CounterStats> {
             Expanded(
               child: filter('计数器', counterId, [
                 ('', '全部计数器'),
-                for (final c in active) (c.id, c.name),
+                for (final c in active) (c.id, c.displayName),
               ], (value) => setState(() => counterId = value)),
             ),
             const SizedBox(width: 8),
@@ -185,7 +186,7 @@ class _CounterStatsState extends State<CounterStats> {
           ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            title: Text(item.key.name),
+            title: Text(item.key.displayName),
             trailing: Text('${item.value}'),
             onTap: () => widget.onCounter(item.key),
           ),
@@ -284,7 +285,7 @@ class _CounterStatsState extends State<CounterStats> {
         final slices = pieByCounter
             ? [
                 for (final e in totals.entries)
-                  (e.key.name, e.value, Color(e.key.color)),
+                  (e.key.displayName, e.value, Color(e.key.color)),
               ]
             : [
                 for (final (i, e) in grouped.entries.indexed)
@@ -462,7 +463,7 @@ class HorizontalBarGrid extends StatelessWidget {
                   children: [
                     for (final entry in bars)
                       Semantics(
-                        label: '${entry.key.name} ${entry.value}',
+                        label: '${entry.key.displayName} ${entry.value}',
                         child: SizedBox(
                           width: itemWidth,
                           child: Column(
@@ -497,7 +498,7 @@ class HorizontalBarGrid extends StatelessWidget {
                                             : 0,
                                         child: Tooltip(
                                           message:
-                                              '${entry.key.name} · ${entry.value}',
+                                              '${entry.key.displayName} · ${entry.value}',
                                           child: Container(
                                             width: math.min(itemWidth - 4, 16),
                                             height:
@@ -521,7 +522,7 @@ class HorizontalBarGrid extends StatelessWidget {
                               Padding(
                                 padding: const EdgeInsets.all(4),
                                 child: Text(
-                                  entry.key.name,
+                                  entry.key.displayName,
                                   overflow: TextOverflow.ellipsis,
                                   maxLines: 1,
                                   style: const TextStyle(fontSize: 11),

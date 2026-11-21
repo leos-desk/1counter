@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">1Counter 计数器 2×2</string>
+    <string name="widget_label_wide">1Counter 计数器 4×2</string>
+    <string name="widget_label_large">1Counter 计数器 4×4</string>
+    <string name="widget_description">查看今日数值，直接在桌面加减。可选择多项并上下滚动。</string>
+    <string name="widget_counters">我的计数器</string>
+    <string name="widget_today">今日</string>
+    <string name="widget_list_count">%1$d 项 / 今日</string>
+    <string name="widget_step">步进 ±1</string>
+    <string name="widget_open">打开 1Counter</string>
+    <string name="widget_add">添加计数器</string>
+    <string name="widget_select">选择计数器</string>
+    <string name="widget_empty">暂无计数器</string>
+    <string name="widget_empty_note">添加后可在桌面计数</string>
+    <string name="widget_select_empty">未选择计数器</string>
+    <string name="widget_select_note">从已有计数器中选择</string>
+    <string name="widget_error">暂时无法更新</string>
+    <string name="widget_error_note">重新读取本地计数</string>
+    <string name="widget_retry">重新载入</string>
+    <string name="widget_loading">正在载入</string>
+    <string name="widget_add_description">%1$s，增加 1</string>
+    <string name="widget_subtract_description">%1$s，减少 1</string>
+    <string name="widget_detail_description">%1$s，今日 %2$s</string>
+    <string name="widget_preview_title">喝水</string>
+    <string name="widget_preview_value">12</string>
+    <string name="widget_preview_reading">阅读</string>
+    <string name="widget_preview_training">训练</string>
+    <string name="widget_preview_stretching">拉伸</string>
+    <string name="widget_preview_seven">7</string>
+    <string name="widget_preview_twenty_four">24</string>
+    <string name="widget_preview_three">3</string>
+    <string name="widget_plus_symbol">+</string>
+    <string name="widget_minus_symbol">−</string>
+    <string name="widget_setup">设置 1Counter 小组件</string>
+    <string name="widget_setup_caption">选择显示的计数器和玻璃外观。</string>
+    <string name="widget_follow_dashboard">显示首页的计数器</string>
+    <string name="widget_manual_selection">选择一项进入单计数模式，或选择多项显示滚动列表。</string>
+    <string name="widget_appearance">外观</string>
+    <string name="widget_theme_system">跟随系统</string>
+    <string name="widget_theme_app">跟随 1Counter</string>
+    <string name="widget_theme_light">浅色</string>
+    <string name="widget_theme_dark">深色</string>
+    <string name="widget_solid_background">使用实色高对比背景</string>
+    <string name="widget_save">保存</string>
+</resources>

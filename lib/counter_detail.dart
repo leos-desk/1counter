@@ -97,12 +97,13 @@ class _CounterDetailState extends State<CounterDetail> {
 
   @override
   Widget build(BuildContext context) {
+    WidgetCounterChanges.watch(context);
     return DefaultTabController(
       length: 3,
       child: Scaffold(
         appBar: counterBar(
           context,
-          counter.name,
+          counter.displayName,
           actions: [
             IconButton(
               onPressed: edit,

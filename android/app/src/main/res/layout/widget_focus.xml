@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_panel"
+    android:clipToOutline="true"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp">
+    <LinearLayout
+        android:id="@+id/widget_details"
+        android:focusable="true"
+        android:importantForAccessibility="yes"
+        android:orientation="vertical"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginBottom="56dp"
+        android:gravity="center">
+        <TextView
+            android:id="@+id/widget_title"
+            style="@style/CounterWidget.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:text="@string/widget_preview_title"
+            android:textSize="15sp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+            <LinearLayout
+                android:id="@+id/widget_number_spacer"
+                android:layout_width="28dp"
+                android:layout_height="1dp"
+                android:importantForAccessibility="no" />
+            <TextView
+                android:id="@+id/widget_count"
+                style="@style/CounterWidget.Digits"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="@string/widget_preview_value" />
+            <TextView
+                android:id="@+id/widget_today"
+                style="@style/CounterWidget.Note"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:layout_marginStart="6dp"
+                android:layout_marginBottom="7dp"
+                android:importantForAccessibility="no"
+                android:text="@string/widget_today" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="8dp"
+        android:orientation="horizontal">
+        <Button
+            android:id="@+id/widget_minus"
+            style="@style/CounterWidget.Minus" />
+        <Button
+            android:id="@+id/widget_plus"
+            style="@style/CounterWidget.Plus"
+            android:layout_marginStart="8dp" />
+    </LinearLayout>
+</FrameLayout>

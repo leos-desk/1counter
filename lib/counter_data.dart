@@ -2,6 +2,22 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:characters/characters.dart';
+
+final _emojiPattern = RegExp(
+  // Unicode property escapes are supported at runtime with unicode enabled.
+  // ignore: valid_regexps
+  r'\p{Extended_Pictographic}|\p{Emoji_Presentation}|[#*0-9]\uFE0F?\u20E3',
+  unicode: true,
+);
+
+String? counterEmoji(String? value) {
+  final emoji = value?.trim() ?? '';
+  return emoji.characters.length == 1 && _emojiPattern.hasMatch(emoji)
+      ? emoji
+      : null;
+}
+
 String newId() {
   final random = Random.secure();
   final bytes = List.generate(16, (_) => random.nextInt(256));
@@ -70,6 +86,7 @@ class Counter {
     required this.id,
     required this.name,
     required this.created,
+    this.emoji,
     DateTime? updated,
     this.category,
     this.goal,
@@ -86,6 +103,7 @@ class Counter {
   final DateTime created;
   DateTime updated;
   String name;
+  String? emoji;
   String? category;
   int? goal;
   int color;
@@ -94,6 +112,8 @@ class Counter {
   bool archived;
   final bool dailyReset;
   final List<CountEvent> events;
+
+  String get displayName => emoji == null ? name : '$emoji $name';
 
   int get total => events.fold(0, (value, event) => value + event.delta);
 
@@ -138,6 +158,7 @@ class Counter {
   ) => {
     'id': id,
     'name': name,
+    if (emoji != null) 'emoji': emoji,
     'category_id': categories[category]?.id,
     'color': color,
     'target_value': goal,
@@ -159,6 +180,9 @@ class Counter {
     return Counter(
       id: json['id'] as String,
       name: json['name'] as String,
+      emoji: counterEmoji(
+        json['emoji'] is String ? json['emoji'] as String : null,
+      ),
       created: DateTime.parse(json['created_at'] as String).toLocal(),
       updated: DateTime.tryParse(json['updated_at'] as String? ?? '')
           ?.toLocal(),
@@ -184,10 +208,17 @@ class CategoryInfo {
   final String created;
 }
 
+abstract interface class CounterPersistence {
+  Future<String?> read();
+
+  Future<String> write(String content, int widgetRevision, bool replace);
+}
+
 class CounterData {
-  CounterData(this.file);
+  CounterData(this.file, {this.persistence});
 
   final File file;
+  final CounterPersistence? persistence;
   List<Counter> counters = [];
   List<String> categories = [];
   Map<String, CategoryInfo> categoryInfo = {};
@@ -195,14 +226,95 @@ class CounterData {
   int sort = 0;
   bool haptics = true;
   Future<void> _pendingWrite = Future.value();
+  int _widgetRevision = 0;
+  int _replacement = 0;
+  int _savedReplacement = 0;
 
   Future<void> load() async {
-    if (await file.exists()) {
-      final body =
-          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-      importData(body);
-      sort = (body['sort'] as int? ?? 0).clamp(0, 5);
+    final storage = persistence;
+    final content = storage != null
+        ? await storage.read()
+        : await file.exists()
+        ? await file.readAsString()
+        : null;
+    if (content == null) return;
+    final body = jsonDecode(content) as Map<String, dynamic>;
+    importData(body);
+    sort = (body['sort'] as int? ?? 0).clamp(0, 5);
+    _widgetRevision = body['widget_revision'] as int? ?? 0;
+  }
+
+  void replaceWith(CounterData imported) {
+    counters = imported.counters;
+    categories = imported.categories;
+    categoryInfo = imported.categoryInfo;
+    theme = imported.theme;
+    haptics = imported.haptics;
+    _replacement++;
+  }
+
+  void addCategory(String name, int color) {
+    categories.add(name);
+    categoryInfo[name] = CategoryInfo(color: color);
+  }
+
+  void renameCategory(String previous, String name, int color) {
+    final index = categories.indexOf(previous);
+    if (index < 0) return;
+    final info = categoryInfo.remove(previous) ?? CategoryInfo();
+    info.color = color;
+    categories[index] = name;
+    categoryInfo[name] = info;
+    if (previous != name) _assignCategory(previous, name);
+  }
+
+  void removeCategory(String name, {String? moveTo}) {
+    if (!categories.remove(name)) return;
+    categoryInfo.remove(name);
+    _assignCategory(name, moveTo);
+  }
+
+  void _assignCategory(String from, String? to) {
+    for (final counter in counters.where((c) => c.category == from)) {
+      counter.category = to;
     }
+  }
+
+  Future<bool> refreshWidgetChanges() async {
+    final storage = persistence;
+    if (storage == null) return false;
+    await _pendingWrite;
+    final replacement = _replacement;
+    final content = await storage.read();
+    if (content == null ||
+        replacement != _replacement ||
+        replacement != _savedReplacement) {
+      return false;
+    }
+    return _mergeWidgetChanges(content);
+  }
+
+  bool _mergeWidgetChanges(String content) {
+    final body = jsonDecode(content) as Map<String, dynamic>;
+    final revision = body['widget_revision'] as int? ?? 0;
+    if (revision <= _widgetRevision) return false;
+    final byId = {for (final counter in counters) counter.id: counter};
+    final changed = <Counter>{};
+    for (final row in (body['logs'] as List).cast<Map<String, dynamic>>()) {
+      if ((row['widget_revision'] as int? ?? 0) <= _widgetRevision) continue;
+      final counter = byId[row['counter_id']];
+      if (counter == null) continue;
+      final event = CountEvent.fromBackup(row);
+      if (counter.events.any((existing) => existing.id == event.id)) continue;
+      counter.events.add(event);
+      if (counter.updated.isBefore(event.when)) counter.updated = event.when;
+      changed.add(counter);
+    }
+    for (final counter in changed) {
+      counter.events.sort((a, b) => a.when.compareTo(b.when));
+    }
+    _widgetRevision = revision;
+    return changed.isNotEmpty;
   }
 
   Map<String, Object?> backup() {
@@ -304,7 +416,20 @@ class CounterData {
 
   Future<void> save() {
     final content = jsonEncode({...backup(), 'sort': sort});
+    final revision = _widgetRevision;
+    final replacement = _replacement;
     final write = _pendingWrite.then((_) async {
+      final storage = persistence;
+      if (storage != null) {
+        final saved = await storage.write(
+          content,
+          revision,
+          replacement > _savedReplacement,
+        );
+        _savedReplacement = replacement;
+        if (replacement == _replacement) _mergeWidgetChanges(saved);
+        return;
+      }
       final temp = File('${file.path}.tmp');
       await temp.writeAsString(content, flush: true);
       await temp.rename(file.path);

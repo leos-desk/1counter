@@ -1,9 +1,44 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onecounter/counter_data.dart';
 
 void main() {
+  test('preserves one complete emoji and keeps legacy names intact', () {
+    for (final emoji in ['💧', '🏃🏽‍♀️', '🇨🇳', '1️⃣', '👨‍👩‍👧‍👦']) {
+      expect(counterEmoji(emoji), emoji);
+    }
+    for (final invalid in ['', 'a', '1', '💧📚', '🏃 健身']) {
+      expect(counterEmoji(invalid), isNull);
+    }
+
+    final file = File('unused.json');
+    final counter = Counter(
+      id: 'training',
+      name: '训练',
+      emoji: '🏃🏽‍♀️',
+      created: DateTime(2026, 11, 21),
+    );
+    final seed = CounterData(file)..counters.add(counter);
+    seed.counters.add(
+      Counter(id: 'water', name: '💧 喝水', created: counter.created),
+    );
+
+    final restored = CounterData(file)..importData(seed.backup());
+    expect(restored.counters.first.displayName, '🏃🏽‍♀️ 训练');
+    expect(restored.counters.first.name, '训练');
+    expect(restored.counters.last.displayName, '💧 喝水');
+    expect(restored.counters.last.emoji, isNull);
+    restored.counters.first.emoji = null;
+    expect(
+      restored.counters.first
+          .toBackup(restored.categoryInfo, 0)
+          .containsKey('emoji'),
+      isFalse,
+    );
+  });
+
   test('restores a v2 backup and keeps the reset as a dated log', () async {
     final directory = await Directory.systemTemp.createTemp('onecounter-test-');
     addTearDown(() => directory.delete(recursive: true));
@@ -81,4 +116,67 @@ void main() {
     ]);
     expect(counter.events.last.kind, 'reset');
   });
+
+  test(
+    'merges a desktop count into the live counter during a queued app save',
+    () async {
+      final file = File('unused.json');
+      final seed = CounterData(file);
+      final day = DateTime(2026, 11, 21, 10);
+      seed.counters.add(Counter(id: 'water', name: '喝水', created: day));
+      final disk = TestCounterPersistence(jsonEncode(seed.backup()));
+      final data = CounterData(file, persistence: disk);
+      await data.load();
+      final openCounter = data.counters.single;
+      final event = CountEvent(
+        day.add(const Duration(minutes: 1)),
+        1,
+        id: 'widget-add',
+      );
+      disk.widgetEvent = {...event.toBackup(openCounter), 'widget_revision': 1};
+
+      openCounter.events.add(CountEvent(day, -1, id: 'app-subtract'));
+      await Future.wait([data.save(), data.save()]);
+      expect(identical(openCounter, data.counters.single), isTrue);
+      expect(openCounter.events.map((event) => event.id), [
+        'app-subtract',
+        'widget-add',
+      ]);
+      expect(openCounter.on(day), 0);
+      expect(await data.refreshWidgetChanges(), isFalse);
+
+      data.replaceWith(seed);
+      await data.save();
+      expect(disk.didReplace, isTrue);
+      expect(data.counters.single.events, isEmpty);
+      expect((data.backup()['logs'] as List), isEmpty);
+    },
+  );
+}
+
+class TestCounterPersistence implements CounterPersistence {
+  TestCounterPersistence(this.content);
+
+  String content;
+  bool didReplace = false;
+  Map<String, Object?>? widgetEvent;
+
+  @override
+  Future<String?> read() async => content;
+
+  @override
+  Future<String> write(String content, int widgetRevision, bool replace) async {
+    final next = jsonDecode(content) as Map<String, dynamic>;
+    final event = widgetEvent;
+    final events = next['logs'] as List;
+    if (!replace &&
+        event != null &&
+        widgetRevision < 1 &&
+        !events.any((e) => (e as Map)['id'] == event['id'])) {
+      events.add(event);
+    }
+    next['widget_revision'] = 1;
+    didReplace = replace;
+    return this.content = jsonEncode(next);
+  }
 }

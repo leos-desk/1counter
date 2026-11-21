@@ -68,13 +68,111 @@ Future<(String, Color)?> categoryNameDialog(
 }
 
 class CounterEditor extends StatefulWidget {
-  const CounterEditor(this.data, this.save, {this.counter, super.key});
+  const CounterEditor(
+    this.data,
+    this.save, {
+    this.counter,
+    this.initialCategory,
+    this.onCreated,
+    super.key,
+  });
   final CounterData data;
   final VoidCallback save;
   final Counter? counter;
+  final String? initialCategory;
+  final ValueChanged<String>? onCreated;
 
   @override
   State<CounterEditor> createState() => _CounterEditorState();
+}
+
+class _CounterEmojiDialog extends StatefulWidget {
+  const _CounterEmojiDialog(this.initial);
+
+  final String? initial;
+
+  @override
+  State<_CounterEmojiDialog> createState() => _CounterEmojiDialogState();
+}
+
+class _CounterEmojiDialogState extends State<_CounterEmojiDialog> {
+  static const presets = <String, String>{
+    '💧': '喝水',
+    '📚': '阅读',
+    '🏃': '跑步',
+    '💪': '训练',
+    '🧘': '冥想',
+    '☕': '咖啡',
+    '🎯': '目标',
+    '⭐': '星星',
+    '🎵': '音乐',
+    '💊': '用药',
+    '📝': '记录',
+    '🌱': '成长',
+  };
+
+  final form = GlobalKey<FormState>();
+  late final input = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  void submit() {
+    if (form.currentState!.validate()) {
+      Navigator.pop(context, counterEmoji(input.text));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('选择 Emoji 图标'),
+    scrollable: true,
+    content: Form(
+      key: form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final preset in presets.entries)
+                IconButton(
+                  tooltip: preset.value,
+                  onPressed: () => Navigator.pop(context, preset.key),
+                  icon: Text(preset.key, style: const TextStyle(fontSize: 23)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: input,
+            decoration: const InputDecoration(labelText: '输入或粘贴 Emoji'),
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => submit(),
+            validator: (value) =>
+                counterEmoji(value) == null ? '请输入一个 Emoji' : null,
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      if (widget.initial != null)
+        TextButton(
+          onPressed: () => Navigator.pop(context, ''),
+          child: const Text('移除图标'),
+        ),
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('取消'),
+      ),
+      FilledButton(onPressed: submit, child: const Text('确定')),
+    ],
+  );
 }
 
 class _CounterEditorState extends State<CounterEditor> {
@@ -83,7 +181,10 @@ class _CounterEditorState extends State<CounterEditor> {
   late final goal = TextEditingController(
     text: widget.counter?.goal?.toString(),
   );
-  late String? category = widget.counter?.category;
+  late String? emoji = widget.counter?.emoji;
+  late String? category = widget.counter == null
+      ? widget.initialCategory
+      : widget.counter!.category;
   late Color color = Color(
     widget.counter?.color ?? defaultCounterColor.toARGB32(),
   );
@@ -105,24 +206,34 @@ class _CounterEditorState extends State<CounterEditor> {
         widget.counter ?? Counter(id: newId(), name: '', created: now);
     counter
       ..name = name.text.trim()
+      ..emoji = emoji
       ..goal = int.tryParse(goal.text.trim())
       ..category = category
       ..color = color.toARGB32()
       ..showTotal = showTotal
       ..showHome = showHome
       ..updated = now;
-    if (widget.counter == null) widget.data.counters.add(counter);
+    if (widget.counter == null) {
+      widget.data.counters.add(counter);
+      widget.onCreated?.call(counter.id);
+    }
     widget.save();
     Navigator.pop(context);
+  }
+
+  Future<void> chooseEmoji() async {
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (_) => _CounterEmojiDialog(emoji),
+    );
+    if (!mounted || selected == null) return;
+    setState(() => emoji = counterEmoji(selected));
   }
 
   Future<void> addCategory() async {
     final result = await categoryNameDialog(context, widget.data.categories);
     if (result == null || !mounted) return;
-    widget.data.categories.add(result.$1);
-    widget.data.categoryInfo[result.$1] = CategoryInfo(
-      color: result.$2.toARGB32(),
-    );
+    widget.data.addCategory(result.$1, result.$2.toARGB32());
     setState(() => category = result.$1);
     widget.save();
   }
@@ -150,6 +261,16 @@ class _CounterEditorState extends State<CounterEditor> {
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(labelText: '名称'),
                 validator: (value) => value!.trim().isEmpty ? '请输入名称' : null,
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: emoji == null
+                    ? const Icon(Icons.emoji_emotions_outlined)
+                    : Text(emoji!, style: const TextStyle(fontSize: 24)),
+                title: const Text('Emoji 图标'),
+                subtitle: Text(emoji == null ? '可选' : '点按更改'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: chooseEmoji,
               ),
               const SizedBox(height: 16),
               Row(

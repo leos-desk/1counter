@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -9,11 +11,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'counter_data.dart';
+import 'counter_widget.dart';
 
 part 'counter_editor.dart';
 part 'counter_detail.dart';
 part 'counter_settings.dart';
 part 'counter_stats.dart';
+part 'counter_categories.dart';
 
 const accent = Color(0xff6b8fac);
 const background = Color(0xfff4f6f8);
@@ -24,7 +28,10 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final directory = await getApplicationDocumentsDirectory();
-  final data = CounterData(File('${directory.path}/onecounter.json'));
+  final data = CounterData(
+    File('${directory.path}/onecounter.json'),
+    persistence: Platform.isAndroid ? const AndroidCounterPersistence() : null,
+  );
   String? error;
   try {
     await data.load();
@@ -133,22 +140,119 @@ class OneCounter extends StatefulWidget {
   State<OneCounter> createState() => _OneCounterState();
 }
 
-class _OneCounterState extends State<OneCounter> {
+class _OneCounterState extends State<OneCounter> with WidgetsBindingObserver {
   final messages = GlobalKey<ScaffoldMessengerState>();
+  final navigation = GlobalKey<NavigatorState>();
+  final widgetChanges = ValueNotifier(0);
+  bool get hasWidgets => widget.data.persistence != null;
 
-  void save() {
+  @override
+  void initState() {
+    super.initState();
+    if (!hasWidgets) return;
+    WidgetsBinding.instance.addObserver(this);
+    counterWidgetChannel.setMethodCallHandler((call) async {
+      if (call.method == 'routeAvailable') await openWidgetRoute();
+      if (call.method == 'widgetChanged') await refreshWidgetChanges();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(openWidgetRoute());
+    });
+  }
+
+  @override
+  void dispose() {
+    if (hasWidgets) {
+      WidgetsBinding.instance.removeObserver(this);
+      counterWidgetChannel.setMethodCallHandler(null);
+    }
+    widgetChanges.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(refreshWidgetChanges(rebuild: true));
+    }
+  }
+
+  Future<void> refreshWidgetChanges({bool rebuild = false}) async {
+    try {
+      final changed = await widget.data.refreshWidgetChanges();
+      if (mounted && (changed || rebuild)) widgetChanges.value++;
+    } on PlatformException {
+      // The widget retains its last successful count until the store recovers.
+    }
+  }
+
+  Future<void> openWidgetRoute() async {
+    final route = await counterWidgetChannel.invokeMapMethod<String, Object?>(
+      'takeRoute',
+    );
+    if (route == null || !mounted || widget.loadError != null) return;
+    await refreshWidgetChanges();
+    final navigator = navigation.currentState;
+    if (!mounted || navigator == null) return;
+    final data = widget.data;
+    switch (route['screen']) {
+      case 'home':
+        navigator.popUntil((route) => route.isFirst);
+      case 'detail':
+        final counter = data.counters
+            .where(
+              (counter) =>
+                  counter.id == route['counterId'] && !counter.archived,
+            )
+            .firstOrNull;
+        if (counter == null) return;
+        unawaited(
+          navigator.push<void>(
+            MaterialPageRoute(
+              builder: (_) => CounterDetail(data, counter, save),
+            ),
+          ),
+        );
+      case 'add':
+        String? created;
+        Future<void>? write;
+        await navigator.push<void>(
+          MaterialPageRoute(
+            builder: (_) => CounterEditor(
+              data,
+              () => write = save(),
+              onCreated: (id) => created = id,
+            ),
+          ),
+        );
+        if (created == null || !mounted) return;
+        await write;
+        await counterWidgetChannel.invokeMethod<void>('includeCounter', {
+          'widgetId': route['widgetId'],
+          'counterId': created,
+        });
+    }
+  }
+
+  Future<void> save() async {
     setState(() {});
-    widget.data.save().catchError((Object _) {
+    try {
+      await widget.data.save();
+      if (mounted && hasWidgets) widgetChanges.value++;
+    } catch (_) {
       messages.currentState?.showSnackBar(
         const SnackBar(content: Text('本地保存失败')),
       );
-    });
+    }
   }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     scaffoldMessengerKey: messages,
+    navigatorKey: navigation,
+    builder: (context, child) =>
+        WidgetCounterChanges(notifier: widgetChanges, child: child!),
     title: '1counter',
     locale: const Locale('zh', 'CN'),
     supportedLocales: const [Locale('zh', 'CN')],
@@ -162,9 +266,22 @@ class _OneCounterState extends State<OneCounter> {
   );
 }
 
+class WidgetCounterChanges extends InheritedNotifier<ValueNotifier<int>> {
+  const WidgetCounterChanges({
+    required super.notifier,
+    required super.child,
+    super.key,
+  });
+
+  static void watch(BuildContext context) {
+    context.dependOnInheritedWidgetOfExactType<WidgetCounterChanges>();
+  }
+}
+
 PreferredSizeWidget counterBar(
   BuildContext context,
   String title, {
+  Widget? leading,
   List<Widget>? actions,
   PreferredSizeWidget? bottom,
 }) {
@@ -178,6 +295,7 @@ PreferredSizeWidget counterBar(
         bottom: false,
         child: AppBar(
           primary: false,
+          leading: leading,
           title: Text(title),
           actions: actions,
           bottom: bottom,
@@ -269,9 +387,32 @@ class _CounterHomeState extends State<CounterHome> {
   Future<void> edit([Counter? counter]) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => CounterEditor(data, update, counter: counter),
+        builder: (_) => CounterEditor(
+          data,
+          update,
+          counter: counter,
+          initialCategory: category == '' ? null : category,
+        ),
       ),
     );
+  }
+
+  Future<void> openCategories() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final result = await _showCounterCategories(
+      context,
+      data: data,
+      selected: category,
+      onChanged: (from, to) {
+        if (from != null && category == from) category = to;
+        update();
+      },
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      category = result.name;
+      tab = 0;
+    });
   }
 
   Future<void> detail(Counter counter) async {
@@ -339,7 +480,7 @@ class _CounterHomeState extends State<CounterHome> {
         if (await confirm(
           context,
           '删除计数器',
-          '删除「${counter.name}」及其日志？',
+          '删除「${counter.displayName}」及其日志？',
           label: '删除',
         )) {
           data.counters.remove(counter);
@@ -355,7 +496,7 @@ class _CounterHomeState extends State<CounterHome> {
       return counter.showHome &&
           !counter.archived &&
           (category == null || (counter.category ?? '') == category) &&
-          (counter.name.toLowerCase().contains(query) ||
+          (counter.displayName.toLowerCase().contains(query) ||
               label.toLowerCase().contains(query));
     }).toList();
     if (data.sort != 0) {
@@ -379,6 +520,7 @@ class _CounterHomeState extends State<CounterHome> {
 
   @override
   Widget build(BuildContext context) {
+    WidgetCounterChanges.watch(context);
     final palette = Theme.of(context).colorScheme;
     final today = DateTime.now();
     if (category != null &&
@@ -389,7 +531,14 @@ class _CounterHomeState extends State<CounterHome> {
     return Scaffold(
       appBar: counterBar(
         context,
-        ['1counter', '统计', '设置'][tab],
+        [category == '' ? '未分类' : category ?? '1counter', '统计', '设置'][tab],
+        leading: tab == 0
+            ? IconButton(
+                tooltip: '展开分类',
+                onPressed: openCategories,
+                icon: const Icon(Icons.menu_rounded),
+              )
+            : null,
         actions: tab == 0
             ? [
                 IconButton(
@@ -410,7 +559,12 @@ class _CounterHomeState extends State<CounterHome> {
         children: [
           homeList(context, today),
           CounterStats(data, onCounter: detail),
-          CounterSettings(data, update, onCounter: detail),
+          CounterSettings(
+            data,
+            update,
+            onCounter: detail,
+            onCategories: openCategories,
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -437,9 +591,6 @@ class _CounterHomeState extends State<CounterHome> {
   Widget homeList(BuildContext context, DateTime today) {
     final palette = Theme.of(context).colorScheme;
     final rows = shown(today);
-    final hasUncategorized = data.counters.any(
-      (c) => c.category == null && !c.archived && c.showHome,
-    );
     return Column(
       children: [
         Padding(
@@ -467,41 +618,11 @@ class _CounterHomeState extends State<CounterHome> {
             ),
           ),
         ),
-        SizedBox(
-          height: 36,
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            children: [
-              for (final (value, label) in <(String?, String)>[
-                (null, '全部'),
-                if (hasUncategorized) ('', '未分类'),
-                for (final name in data.categories) (name, name),
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: FilterChip(
-                    label: Text(label),
-                    labelStyle: const TextStyle(fontSize: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    selected: category == value,
-                    backgroundColor: palette.surfaceContainer,
-                    selectedColor: palette.surfaceContainer,
-                    side: BorderSide(color: palette.outlineVariant),
-                    onSelected: (_) => setState(() => category = value),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        const SizedBox(height: 8),
         if (rows.isEmpty)
           Expanded(
             child: Center(
-              child:
-                  data.counters.every((c) => c.archived || !c.showHome) &&
-                      search.text.isEmpty
+              child: search.text.trim().isEmpty
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -516,7 +637,10 @@ class _CounterHomeState extends State<CounterHome> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Text('还没有计数器', style: TextStyle(fontSize: 20)),
+                        Text(
+                          category == null ? '还没有计数器' : '此分类暂无计数器',
+                          style: const TextStyle(fontSize: 20),
+                        ),
                         const SizedBox(height: 8),
                         const Text('新建一个计数器开始记录'),
                         const SizedBox(height: 24),
@@ -595,7 +719,7 @@ class _CounterHomeState extends State<CounterHome> {
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        counter.name,
+                                        counter.displayName,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w600,

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_shell_radius">28dp</dimen>
+
+    <style name="CounterWidget.Title" parent="@android:style/Widget.TextView">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/widget_ink</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="CounterWidget.Note" parent="CounterWidget.Title">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/widget_muted</item>
+        <item name="android:textSize">11sp</item>
+    </style>
+    <style name="CounterWidget.Digits" parent="CounterWidget.Title">
+        <item name="android:fontFamily">sans-serif-light</item>
+        <item name="android:textSize">48sp</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+    <style name="CounterWidget.Step" parent="CounterWidget.Title">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:importantForAccessibility">yes</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:textSize">24sp</item>
+    </style>
+    <style name="CounterWidget.Plus" parent="CounterWidget.Step">
+        <item name="android:background">@drawable/widget_plus</item>
+        <item name="android:text">@string/widget_plus_symbol</item>
+        <item name="android:textColor">@color/widget_on_accent</item>
+    </style>
+    <style name="CounterWidget.Minus" parent="CounterWidget.Step">
+        <item name="android:background">@drawable/widget_minus</item>
+        <item name="android:text">@string/widget_minus_symbol</item>
+    </style>
+    <style name="CounterWidget.CTA" parent="CounterWidget.Title">
+        <item name="android:background">@drawable/widget_cta</item>
+        <item name="android:textColor">@color/widget_on_accent</item>
+        <item name="android:gravity">center</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+    <style name="CounterWidget.PreviewRow" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">60dp</item>
+        <item name="android:background">@drawable/widget_row</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">12dp</item>
+    </style>
+</resources>
