@@ -4,6 +4,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:onecounter/counter_data.dart';
 
 void main() {
+  test('reloads each counter with its own primary count preference', () async {
+    final directory = await Directory.systemTemp.createTemp('onecounter-test-');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/counters.json');
+    final now = DateTime.now();
+    final a = Counter(id: 'a', name: 'A', created: now);
+    final b = Counter(id: 'b', name: 'B', created: now);
+    final store = CounterData(file)..counters = [a, b];
+
+    a.totalAsPrimary = true;
+    await store.save();
+
+    final reopened = CounterData(file);
+    await reopened.load();
+    expect(reopened.counters.map((counter) => counter.totalAsPrimary), [
+      true,
+      false,
+    ]);
+
+    reopened.counters.first.totalAsPrimary = false;
+    await reopened.save();
+    await store.load();
+    expect(store.counters.first.totalAsPrimary, false);
+  });
+
   test('restores a v2 backup and keeps the reset as a dated log', () async {
     final directory = await Directory.systemTemp.createTemp('onecounter-test-');
     addTearDown(() => directory.delete(recursive: true));
@@ -71,6 +96,7 @@ void main() {
     expect(reopened.categoryInfo['日常']?.color, 0xff9848b2);
     expect(counter.category, '日常');
     expect(counter.showHome, false);
+    expect(counter.totalAsPrimary, false);
     expect(counter.archived, true);
     expect(counter.on(DateTime(2026, 11, 21)), 0);
     expect(counter.total, 3);

@@ -75,6 +75,7 @@ class Counter {
     this.goal,
     this.color = 0xff0b63f6,
     this.showTotal = true,
+    this.totalAsPrimary = false,
     this.showHome = true,
     this.archived = false,
     this.dailyReset = true,
@@ -90,6 +91,7 @@ class Counter {
   int? goal;
   int color;
   bool showTotal;
+  bool totalAsPrimary;
   bool showHome;
   bool archived;
   final bool dailyReset;
@@ -146,6 +148,7 @@ class Counter {
     'archived': archived ? 1 : 0,
     'daily_reset_enabled': dailyReset ? 1 : 0,
     'show_total': showTotal ? 1 : 0,
+    'total_as_primary': totalAsPrimary ? 1 : 0,
     'show_on_dashboard': showHome ? 1 : 0,
     'sort_order': index,
   };
@@ -166,6 +169,7 @@ class Counter {
       goal: target != null && target > 0 ? target : null,
       color: json['color'] as int? ?? 0xff0b63f6,
       showTotal: json['show_total'] != 0,
+      totalAsPrimary: json['total_as_primary'] == 1,
       showHome: json['show_on_dashboard'] != 0,
       archived: json['archived'] == 1,
       dailyReset: json['daily_reset_enabled'] != 0,
