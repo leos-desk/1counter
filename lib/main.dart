@@ -5,7 +5,10 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
@@ -15,6 +18,7 @@ import 'counter_widget.dart';
 
 part 'counter_editor.dart';
 part 'counter_detail.dart';
+part 'counter_reorder.dart';
 part 'counter_settings.dart';
 part 'counter_stats.dart';
 part 'counter_categories.dart';
@@ -660,128 +664,110 @@ class _CounterHomeState extends State<CounterHome> {
           )
         else
           Expanded(
-            child: ReorderableListView.builder(
-              buildDefaultDragHandles: false,
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              itemCount: rows.length,
-              onReorderItem: (from, to) {
-                if (data.sort != 0) return;
-                if (from == to) return;
+            child: _CounterReorderList(
+              rows: rows,
+              enabled: tab == 0 && data.sort == 0 && rows.length > 1,
+              haptics: data.haptics,
+              onReorder: (from, to) {
                 final slots = rows.map(data.counters.indexOf).toList();
-                rows.insert(to, rows.removeAt(from));
-                for (var index = 0; index < rows.length; index++) {
-                  data.counters[slots[index]] = rows[index];
+                final reordered = [...rows];
+                reordered.insert(to, reordered.removeAt(from));
+                for (var index = 0; index < slots.length; index++) {
+                  data.counters[slots[index]] = reordered[index];
                 }
                 update();
               },
-              itemBuilder: (context, index) {
-                final counter = rows[index];
-                final color = Color(counter.color);
-                final count = counter.on(today);
-                return Column(
-                  key: ValueKey(counter.id),
-                  children: [
-                    SizedBox(
-                      height: 64,
-                      child: Row(
-                        children: [
-                          if (data.sort == 0)
-                            ReorderableDragStartListener(
-                              index: index,
-                              child: SizedBox(
-                                width: 34,
-                                child: Icon(
-                                  Icons.drag_indicator,
+              rowBuilder: (counter, wrap) =>
+                  counterRow(context, today, counter, wrap),
+              onOpen: detail,
+              onMenu: rowMenu,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget counterRow(
+    BuildContext context,
+    DateTime today,
+    Counter counter,
+    Widget Function(Widget) wrap,
+  ) {
+    final palette = Theme.of(context).colorScheme;
+    final color = Color(counter.color);
+    final count = counter.on(today);
+    return Column(
+      children: [
+        SizedBox(
+          height: _CounterReorderList.rowHeight - 1,
+          child: Row(
+            children: [
+              Expanded(
+                child: wrap(
+                  InkWell(
+                    onTap: () => detail(counter),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 3,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: color,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            counter.displayName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              counter.goal == null
+                                  ? '$count'
+                                  : '$count/${counter.goal}',
+                              style: TextStyle(
+                                color: color,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 23,
+                                height: 1.05,
+                              ),
+                            ),
+                            if (counter.showTotal)
+                              Text(
+                                '总计 ${counter.total}',
+                                style: TextStyle(
+                                  fontSize: 12,
                                   color: palette.onSurfaceVariant,
                                 ),
                               ),
-                            )
-                          else
-                            const SizedBox(width: 16),
-                          Container(
-                            width: 3,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: color,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ),
-                          Expanded(
-                            child: InkWell(
-                              onTap: () => detail(counter),
-                              onLongPress: () => rowMenu(counter),
-                              child: Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 10,
-                                  right: 4,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        counter.displayName,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.end,
-                                      children: [
-                                        Text(
-                                          counter.goal == null
-                                              ? '$count'
-                                              : '$count/${counter.goal}',
-                                          style: TextStyle(
-                                            color: color,
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 23,
-                                            height: 1.05,
-                                          ),
-                                        ),
-                                        if (counter.showTotal)
-                                          Text(
-                                            '总计 ${counter.total}',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: palette.onSurfaceVariant,
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          squareButton(
-                            color,
-                            Icons.remove,
-                            '减少 1',
-                            () => adjust(counter, -1),
-                          ),
-                          const SizedBox(width: 6),
-                          squareButton(
-                            color,
-                            Icons.add,
-                            '增加 1',
-                            () => adjust(counter, 1),
-                          ),
-                          const SizedBox(width: 16),
-                        ],
-                      ),
+                          ],
+                        ),
+                        const SizedBox(width: 4),
+                      ],
                     ),
-                    const Divider(indent: 16, height: 1),
-                  ],
-                );
-              },
-            ),
+                  ),
+                ),
+              ),
+              squareButton(
+                color,
+                Icons.remove,
+                '减少 1',
+                () => adjust(counter, -1),
+              ),
+              const SizedBox(width: 6),
+              squareButton(color, Icons.add, '增加 1', () => adjust(counter, 1)),
+            ],
           ),
+        ),
+        const Divider(height: 1),
       ],
     );
   }
