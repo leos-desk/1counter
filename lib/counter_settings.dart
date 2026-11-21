@@ -11,6 +11,30 @@ class CounterSettings extends StatelessWidget {
   final VoidCallback save;
   final ValueChanged<Counter> onCounter;
 
+  Future<void> _addWidget(BuildContext context) async {
+    var requested = false;
+    try {
+      requested = await counterWidgetChannel.invokeMethod<bool>('pin') == true;
+    } on PlatformException {
+      // The manual path is still available if the native request fails.
+    }
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 10),
+          showCloseIcon: true,
+          content: Text(
+            '${requested ? '如果桌面没有弹出确认，' : '请'}'
+            '长按桌面空白处，打开「卡片」（卡片中心）或「小组件」，'
+            '搜索 1counter 后添加。',
+          ),
+        ),
+      );
+  }
+
   Future<void> export(BuildContext context) async {
     final now = DateTime.now();
     final date = dayKey(now).replaceAll('-', '');
@@ -94,14 +118,7 @@ class CounterSettings extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.widgets_outlined),
             title: const Text('添加到桌面'),
-            onTap: () async {
-              final accepted = await counterWidgetChannel.invokeMethod<bool>(
-                'pin',
-              );
-              if (accepted != true && context.mounted) {
-                showMessage(context, '长按桌面空白处，在小组件中选择 1Counter');
-              }
-            },
+            onTap: () => _addWidget(context),
           ),
         ],
         SettingsHeading('外观'),
