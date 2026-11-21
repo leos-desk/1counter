@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ part 'counter_editor.dart';
 part 'counter_detail.dart';
 part 'counter_settings.dart';
 part 'counter_stats.dart';
+part 'counter_categories.dart';
 
 const accent = Color(0xff6b8fac);
 const background = Color(0xfff4f6f8);
@@ -279,6 +281,7 @@ class WidgetCounterChanges extends InheritedNotifier<ValueNotifier<int>> {
 PreferredSizeWidget counterBar(
   BuildContext context,
   String title, {
+  Widget? leading,
   List<Widget>? actions,
   PreferredSizeWidget? bottom,
 }) {
@@ -292,6 +295,7 @@ PreferredSizeWidget counterBar(
         bottom: false,
         child: AppBar(
           primary: false,
+          leading: leading,
           title: Text(title),
           actions: actions,
           bottom: bottom,
@@ -383,9 +387,32 @@ class _CounterHomeState extends State<CounterHome> {
   Future<void> edit([Counter? counter]) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => CounterEditor(data, update, counter: counter),
+        builder: (_) => CounterEditor(
+          data,
+          update,
+          counter: counter,
+          initialCategory: category == '' ? null : category,
+        ),
       ),
     );
+  }
+
+  Future<void> openCategories() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final result = await _showCounterCategories(
+      context,
+      data: data,
+      selected: category,
+      onChanged: (from, to) {
+        if (from != null && category == from) category = to;
+        update();
+      },
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      category = result.name;
+      tab = 0;
+    });
   }
 
   Future<void> detail(Counter counter) async {
@@ -504,7 +531,14 @@ class _CounterHomeState extends State<CounterHome> {
     return Scaffold(
       appBar: counterBar(
         context,
-        ['1counter', '统计', '设置'][tab],
+        [category == '' ? '未分类' : category ?? '1counter', '统计', '设置'][tab],
+        leading: tab == 0
+            ? IconButton(
+                tooltip: '展开分类',
+                onPressed: openCategories,
+                icon: const Icon(Icons.menu_rounded),
+              )
+            : null,
         actions: tab == 0
             ? [
                 IconButton(
@@ -525,7 +559,12 @@ class _CounterHomeState extends State<CounterHome> {
         children: [
           homeList(context, today),
           CounterStats(data, onCounter: detail),
-          CounterSettings(data, update, onCounter: detail),
+          CounterSettings(
+            data,
+            update,
+            onCounter: detail,
+            onCategories: openCategories,
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -552,9 +591,6 @@ class _CounterHomeState extends State<CounterHome> {
   Widget homeList(BuildContext context, DateTime today) {
     final palette = Theme.of(context).colorScheme;
     final rows = shown(today);
-    final hasUncategorized = data.counters.any(
-      (c) => c.category == null && !c.archived && c.showHome,
-    );
     return Column(
       children: [
         Padding(
@@ -582,41 +618,11 @@ class _CounterHomeState extends State<CounterHome> {
             ),
           ),
         ),
-        SizedBox(
-          height: 36,
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            children: [
-              for (final (value, label) in <(String?, String)>[
-                (null, '全部'),
-                if (hasUncategorized) ('', '未分类'),
-                for (final name in data.categories) (name, name),
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: FilterChip(
-                    label: Text(label),
-                    labelStyle: const TextStyle(fontSize: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    selected: category == value,
-                    backgroundColor: palette.surfaceContainer,
-                    selectedColor: palette.surfaceContainer,
-                    side: BorderSide(color: palette.outlineVariant),
-                    onSelected: (_) => setState(() => category = value),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        const SizedBox(height: 8),
         if (rows.isEmpty)
           Expanded(
             child: Center(
-              child:
-                  data.counters.every((c) => c.archived || !c.showHome) &&
-                      search.text.isEmpty
+              child: search.text.trim().isEmpty
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -631,7 +637,10 @@ class _CounterHomeState extends State<CounterHome> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Text('还没有计数器', style: TextStyle(fontSize: 20)),
+                        Text(
+                          category == null ? '还没有计数器' : '此分类暂无计数器',
+                          style: const TextStyle(fontSize: 20),
+                        ),
                         const SizedBox(height: 8),
                         const Text('新建一个计数器开始记录'),
                         const SizedBox(height: 24),

@@ -16,7 +16,24 @@ import android.util.Log
 import java.util.Calendar
 import java.util.Date
 
-class CounterWidgetProvider : AppWidgetProvider() {
+internal enum class CounterWidgetSize(
+    val key: String,
+    private val provider: Class<out CounterWidgetProvider>,
+    val nominalWidth: Float,
+    val nominalHeight: Float,
+) {
+    COMPACT("compact", CounterWidgetProvider::class.java, 160f, 156f),
+    WIDE("wide", WideCounterWidgetProvider::class.java, 320f, 156f),
+    LARGE("large", LargeCounterWidgetProvider::class.java, 320f, 320f);
+
+    fun component(context: Context) = ComponentName(context, provider)
+}
+
+class WideCounterWidgetProvider : CounterWidgetProvider()
+
+class LargeCounterWidgetProvider : CounterWidgetProvider()
+
+open class CounterWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         updateFromBroadcast(context)
         scheduleDayBoundary(context)
@@ -37,7 +54,9 @@ class CounterWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onDisabled(context: Context) {
-        context.getSystemService(AlarmManager::class.java).cancel(dayAlarm(context))
+        if (boundWidgets(context, AppWidgetManager.getInstance(context)).isEmpty()) {
+            context.getSystemService(AlarmManager::class.java).cancel(dayAlarm(context))
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -82,14 +101,18 @@ class CounterWidgetProvider : AppWidgetProvider() {
         internal const val COUNTER_ID = "counterId"
         internal const val DELTA = "delta"
 
-        internal fun component(context: Context) = ComponentName(context, CounterWidgetProvider::class.java)
+        internal fun boundWidgets(context: Context, manager: AppWidgetManager): List<Pair<Int, CounterWidgetSize>> =
+            CounterWidgetSize.entries.flatMap { size -> manager.getAppWidgetIds(size.component(context)).map { it to size } }
 
         internal fun widgetId(intent: Intent) = intent.getIntExtra(
             AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID,
         )
 
-        internal fun isBound(context: Context, id: Int): Boolean = id != AppWidgetManager.INVALID_APPWIDGET_ID &&
-            AppWidgetManager.getInstance(context).getAppWidgetInfo(id)?.provider == component(context)
+        internal fun isBound(context: Context, id: Int): Boolean {
+            if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return false
+            val provider = AppWidgetManager.getInstance(context).getAppWidgetInfo(id)?.provider ?: return false
+            return CounterWidgetSize.entries.any { it.component(context) == provider }
+        }
 
         internal fun identity(context: Context, id: Int, action: String, counterId: String? = null): Uri =
             Uri.Builder().scheme("onecounter").authority(context.packageName)
@@ -112,7 +135,7 @@ class CounterWidgetProvider : AppWidgetProvider() {
         )
 
         private fun scheduleDayBoundary(context: Context) {
-            if (AppWidgetManager.getInstance(context).getAppWidgetIds(component(context)).isEmpty()) return
+            if (boundWidgets(context, AppWidgetManager.getInstance(context)).isEmpty()) return
             val tomorrow = Calendar.getInstance().apply {
                 add(Calendar.DAY_OF_YEAR, 1)
                 set(Calendar.HOUR_OF_DAY, 0)

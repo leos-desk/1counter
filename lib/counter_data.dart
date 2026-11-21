@@ -257,6 +257,33 @@ class CounterData {
     _replacement++;
   }
 
+  void addCategory(String name, int color) {
+    categories.add(name);
+    categoryInfo[name] = CategoryInfo(color: color);
+  }
+
+  void renameCategory(String previous, String name, int color) {
+    final index = categories.indexOf(previous);
+    if (index < 0) return;
+    final info = categoryInfo.remove(previous) ?? CategoryInfo();
+    info.color = color;
+    categories[index] = name;
+    categoryInfo[name] = info;
+    if (previous != name) _assignCategory(previous, name);
+  }
+
+  void removeCategory(String name, {String? moveTo}) {
+    if (!categories.remove(name)) return;
+    categoryInfo.remove(name);
+    _assignCategory(name, moveTo);
+  }
+
+  void _assignCategory(String from, String? to) {
+    for (final counter in counters.where((c) => c.category == from)) {
+      counter.category = to;
+    }
+  }
+
   Future<bool> refreshWidgetChanges() async {
     final storage = persistence;
     if (storage == null) return false;

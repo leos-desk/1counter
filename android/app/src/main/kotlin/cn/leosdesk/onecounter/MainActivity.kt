@@ -24,8 +24,11 @@ class MainActivity : FlutterActivity() {
                         }
                         "pin" -> {
                             val manager = AppWidgetManager.getInstance(app)
-                            val available = android.os.Build.VERSION.SDK_INT >= 26 && manager.isRequestPinAppWidgetSupported
-                            result.success(available && manager.requestPinAppWidget(CounterWidgetProvider.component(app), null, null))
+                            val size = CounterWidgetSize.entries.firstOrNull { it.key == call.arguments }
+                            val accepted = size != null && android.os.Build.VERSION.SDK_INT >= 26 &&
+                                manager.isRequestPinAppWidgetSupported &&
+                                manager.requestPinAppWidget(size.component(app), null, null)
+                            result.success(accepted)
                         }
                         "read", "save", "includeCounter" -> CounterWidgetStore.worker.execute {
                             try {

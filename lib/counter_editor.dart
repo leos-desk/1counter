@@ -72,12 +72,14 @@ class CounterEditor extends StatefulWidget {
     this.data,
     this.save, {
     this.counter,
+    this.initialCategory,
     this.onCreated,
     super.key,
   });
   final CounterData data;
   final VoidCallback save;
   final Counter? counter;
+  final String? initialCategory;
   final ValueChanged<String>? onCreated;
 
   @override
@@ -180,7 +182,9 @@ class _CounterEditorState extends State<CounterEditor> {
     text: widget.counter?.goal?.toString(),
   );
   late String? emoji = widget.counter?.emoji;
-  late String? category = widget.counter?.category;
+  late String? category = widget.counter == null
+      ? widget.initialCategory
+      : widget.counter!.category;
   late Color color = Color(
     widget.counter?.color ?? defaultCounterColor.toARGB32(),
   );
@@ -229,10 +233,7 @@ class _CounterEditorState extends State<CounterEditor> {
   Future<void> addCategory() async {
     final result = await categoryNameDialog(context, widget.data.categories);
     if (result == null || !mounted) return;
-    widget.data.categories.add(result.$1);
-    widget.data.categoryInfo[result.$1] = CategoryInfo(
-      color: result.$2.toARGB32(),
-    );
+    widget.data.addCategory(result.$1, result.$2.toARGB32());
     setState(() => category = result.$1);
     widget.save();
   }

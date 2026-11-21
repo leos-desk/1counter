@@ -30,11 +30,12 @@ private data class Size(val width: Float, val height: Float) {
     val compactNumber get() = narrow && height < 148
 
     companion object {
-        fun fromOptions(context: Context, options: Bundle): Size {
+        fun fromOptions(context: Context, options: Bundle, widgetSize: CounterWidgetSize): Size {
             val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             val width = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
             val height = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-            return Size(if (width > 0) width.toFloat() else 160f, if (height > 0) height.toFloat() else 156f)
+            return Size(if (width > 0) width.toFloat() else widgetSize.nominalWidth,
+                if (height > 0) height.toFloat() else widgetSize.nominalHeight)
         }
     }
 }
@@ -103,22 +104,22 @@ internal data class WidgetColors(val theme: String, val opaque: Boolean) {
 internal object CounterWidgetViews {
     fun update(context: Context, affected: Set<String>?, errors: Set<Int>) {
         val manager = AppWidgetManager.getInstance(context)
-        val ids = manager.getAppWidgetIds(CounterWidgetProvider.component(context))
-        if (ids.isEmpty()) return
+        val widgets = CounterWidgetProvider.boundWidgets(context, manager)
+        if (widgets.isEmpty()) return
         val snapshot = try {
             WidgetSnapshot(CounterWidgetStore.read(context))
         } catch (error: Exception) {
             Log.e("CounterWidget", "Unable to read counters", error)
             null
         }
-        for (id in ids) {
+        for ((id, widgetSize) in widgets) {
             try {
                 val options = CounterWidgetPreferences.get(context, id)
                 val counters = snapshot?.let(options::select).orEmpty()
                 if (snapshot != null && affected != null && counters.none { it.id in affected }) continue
                 val colors = WidgetColors.from(options, snapshot)
                 val dimensions = manager.getAppWidgetOptions(id)
-                val sizes = availableSizes(context, dimensions)
+                val sizes = availableSizes(context, dimensions, widgetSize)
                 val useCollectionItems = Build.VERSION.SDK_INT >= 31 && counters.size * sizes.size <= INLINE_ROWS
                 val results = sizes.associate { (key, size) ->
                     key to render(context, id, size, snapshot, counters, colors, id in errors, useCollectionItems)
@@ -132,20 +133,20 @@ internal object CounterWidgetViews {
         }
     }
 
-    private fun availableSizes(context: Context, options: Bundle): List<Pair<SizeF, Size>> {
+    private fun availableSizes(context: Context, options: Bundle, widgetSize: CounterWidgetSize): List<Pair<SizeF, Size>> {
         if (Build.VERSION.SDK_INT >= 31) {
             @Suppress("DEPRECATION")
             val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
             if (!sizes.isNullOrEmpty()) {
                 return sizes.distinct().filter { it.width > 0 && it.height > 0 }
-                    .take(8).map { it to Size(it.width, it.height) }.ifEmpty { fallbackSize(context, options) }
+                    .take(8).map { it to Size(it.width, it.height) }.ifEmpty { fallbackSize(context, options, widgetSize) }
             }
         }
-        return fallbackSize(context, options)
+        return fallbackSize(context, options, widgetSize)
     }
 
-    private fun fallbackSize(context: Context, options: Bundle): List<Pair<SizeF, Size>> {
-        val size = Size.fromOptions(context, options)
+    private fun fallbackSize(context: Context, options: Bundle, widgetSize: CounterWidgetSize): List<Pair<SizeF, Size>> {
+        val size = Size.fromOptions(context, options, widgetSize)
         return listOf(SizeF(size.width, size.height) to size)
     }
 

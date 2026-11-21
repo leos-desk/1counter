@@ -5,11 +5,39 @@ class CounterSettings extends StatelessWidget {
     this.data,
     this.save, {
     required this.onCounter,
+    required this.onCategories,
     super.key,
   });
   final CounterData data;
   final VoidCallback save;
   final ValueChanged<Counter> onCounter;
+  final VoidCallback onCategories;
+
+  Future<void> pinWidget(BuildContext context) async {
+    final size = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('选择小组件尺寸'),
+        children: [
+          for (final (id, label) in const [
+            ('compact', '2×2  紧凑'),
+            ('wide', '4×2  横向'),
+            ('large', '4×4  大列表'),
+          ])
+            SimpleDialogOption(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              onPressed: () => Navigator.pop(context, id),
+              child: Text(label),
+            ),
+        ],
+      ),
+    );
+    if (size == null || !context.mounted) return;
+    final accepted = await counterWidgetChannel.invokeMethod<bool>('pin', size);
+    if (accepted != true && context.mounted) {
+      showMessage(context, '长按桌面空白处，在 1Counter 小组件中选择对应尺寸');
+    }
+  }
 
   Future<void> export(BuildContext context) async {
     final now = DateTime.now();
@@ -94,14 +122,7 @@ class CounterSettings extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.widgets_outlined),
             title: const Text('添加到桌面'),
-            onTap: () async {
-              final accepted = await counterWidgetChannel.invokeMethod<bool>(
-                'pin',
-              );
-              if (accepted != true && context.mounted) {
-                showMessage(context, '长按桌面空白处，在小组件中选择 1Counter');
-              }
-            },
+            onTap: () => pinWidget(context),
           ),
         ],
         SettingsHeading('外观'),
@@ -153,12 +174,12 @@ class CounterSettings extends StatelessWidget {
         ),
         const Divider(),
         SettingsHeading('管理'),
-        settingsLink(Icons.category_outlined, '分类管理', '新建、编辑、合并、删除分类', () {
-          Navigator.push<void>(
-            context,
-            MaterialPageRoute(builder: (_) => CategoryManager(data, save)),
-          );
-        }),
+        settingsLink(
+          Icons.category_outlined,
+          '分类管理',
+          '新建、排序、编辑、合并或删除分类',
+          onCategories,
+        ),
         settingsLink(Icons.inventory_2_outlined, '归档计数器', '查看或恢复已归档的计数器', () {
           Navigator.push<void>(
             context,
@@ -289,183 +310,6 @@ ListTile settingsLink(
   trailing: const Icon(Icons.chevron_right),
   onTap: onTap,
 );
-
-class CategoryManager extends StatefulWidget {
-  const CategoryManager(this.data, this.save, {super.key});
-  final CounterData data;
-  final VoidCallback save;
-
-  @override
-  State<CategoryManager> createState() => _CategoryManagerState();
-}
-
-class _CategoryManagerState extends State<CategoryManager> {
-  CounterData get data => widget.data;
-
-  void update() {
-    setState(() {});
-    widget.save();
-  }
-
-  Future<void> edit([String? original]) async {
-    final originalInfo = data.categoryInfo[original];
-    final result = await categoryNameDialog(
-      context,
-      data.categories,
-      current: original,
-      currentColor: originalInfo == null ? null : Color(originalInfo.color),
-    );
-    if (result == null || !mounted) return;
-    final (name, color) = result;
-    if (original == null) {
-      data.categories.add(name);
-      data.categoryInfo[name] = CategoryInfo(color: color.toARGB32());
-    } else {
-      data.categories[data.categories.indexOf(original)] = name;
-      final info = data.categoryInfo.remove(original) ?? CategoryInfo();
-      info.color = color.toARGB32();
-      data.categoryInfo[name] = info;
-      moveCounters(original, name);
-    }
-    update();
-  }
-
-  void moveCounters(String from, String? to) {
-    for (final counter in data.counters.where((c) => c.category == from)) {
-      counter.category = to;
-    }
-  }
-
-  Future<void> remove(String name) async {
-    if (await confirm(
-          context,
-          '删除分类',
-          '删除「$name」？此分类下的计数器将移到未分类。',
-          label: '删除',
-        ) &&
-        mounted) {
-      moveCounters(name, null);
-      data.categories.remove(name);
-      data.categoryInfo.remove(name);
-      update();
-    }
-  }
-
-  Future<void> merge(String from) async {
-    var target = '';
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, refresh) => AlertDialog(
-          title: const Text('合并分类'),
-          content: DropdownButtonFormField<String>(
-            initialValue: target,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: '合并到'),
-            items: [
-              const DropdownMenuItem(value: '', child: Text('请选择分类')),
-              for (final name in data.categories.where(
-                (category) => category != from,
-              ))
-                DropdownMenuItem(
-                  value: name,
-                  child: Text(name, overflow: TextOverflow.ellipsis),
-                ),
-            ],
-            onChanged: (value) => refresh(() => target = value!),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: target.isEmpty
-                  ? null
-                  : () => Navigator.pop(context, target),
-              child: const Text('合并'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (result == null || !mounted) return;
-    moveCounters(from, result);
-    data.categories.remove(from);
-    data.categoryInfo.remove(from);
-    update();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: counterBar(
-      context,
-      '分类管理',
-      actions: [
-        IconButton(
-          onPressed: () => edit(),
-          tooltip: '新建分类',
-          icon: const Icon(Icons.add),
-        ),
-      ],
-    ),
-    body: SafeArea(
-      child: data.categories.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('还没有分类'),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () => edit(),
-                    child: const Text('新建分类'),
-                  ),
-                ],
-              ),
-            )
-          : ListView(
-              children: [
-                for (final name in data.categories)
-                  ListTile(
-                    leading: Icon(
-                      Icons.folder_outlined,
-                      color: Color(
-                        data.categoryInfo[name]?.color ?? 0xff0b63f6,
-                      ),
-                    ),
-                    title: Text(name),
-                    subtitle: Text(
-                      '${data.counters.where((c) => c.category == name).length} 个计数器',
-                    ),
-                    onTap: () => edit(name),
-                    trailing: PopupMenuButton<String>(
-                      onSelected: (action) {
-                        switch (action) {
-                          case 'edit':
-                            edit(name);
-                          case 'merge':
-                            merge(name);
-                          case 'delete':
-                            remove(name);
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        const PopupMenuItem(value: 'edit', child: Text('编辑')),
-                        if (data.categories.length > 1)
-                          const PopupMenuItem(
-                            value: 'merge',
-                            child: Text('合并'),
-                          ),
-                        const PopupMenuItem(value: 'delete', child: Text('删除')),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-    ),
-  );
-}
 
 class ArchivePage extends StatefulWidget {
   const ArchivePage(this.data, this.save, this.onCounter, {super.key});
