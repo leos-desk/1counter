@@ -29,8 +29,7 @@
             android:gravity="end"
             android:text="@string/widget_preview_value"
             android:textSize="24sp" />
-        <Button style="@style/CounterWidget.Minus" android:layout_marginStart="8dp" />
-        <Button style="@style/CounterWidget.Plus" android:layout_marginStart="8dp" />
+        <include layout="@layout/widget_counter_actions" />
     </LinearLayout>
     <LinearLayout style="@style/CounterWidget.PreviewRow">
         <TextView
@@ -46,8 +45,7 @@
             android:gravity="end"
             android:text="@string/widget_preview_seven"
             android:textSize="24sp" />
-        <Button style="@style/CounterWidget.Minus" android:layout_marginStart="8dp" />
-        <Button style="@style/CounterWidget.Plus" android:layout_marginStart="8dp" />
+        <include layout="@layout/widget_counter_actions" />
     </LinearLayout>
     <LinearLayout style="@style/CounterWidget.PreviewRow">
         <TextView
@@ -63,8 +61,7 @@
             android:gravity="end"
             android:text="@string/widget_preview_twenty_four"
             android:textSize="24sp" />
-        <Button style="@style/CounterWidget.Minus" android:layout_marginStart="8dp" />
-        <Button style="@style/CounterWidget.Plus" android:layout_marginStart="8dp" />
+        <include layout="@layout/widget_counter_actions" />
     </LinearLayout>
     <LinearLayout style="@style/CounterWidget.PreviewRow">
         <TextView
@@ -80,7 +77,6 @@
             android:gravity="end"
             android:text="@string/widget_preview_three"
             android:textSize="24sp" />
-        <Button style="@style/CounterWidget.Minus" android:layout_marginStart="8dp" />
-        <Button style="@style/CounterWidget.Plus" android:layout_marginStart="8dp" />
+        <include layout="@layout/widget_counter_actions" />
     </LinearLayout>
 </LinearLayout>

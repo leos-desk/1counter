@@ -23,6 +23,10 @@ import kotlin.math.abs
 private const val INLINE_ROWS = 64
 private const val ROW_SIZE = "rowSize"
 
+private data class CategoryTabs(val options: List<Pair<String?, String>>, val selected: String?, val start: String?) {
+    val visible get() = options.size > 1
+}
+
 private data class Size(val width: Float, val height: Float) {
     val tiny get() = width < 144 || height < 132
     val narrow get() = width < 264
@@ -65,21 +69,10 @@ internal data class WidgetColors(val theme: String, val opaque: Boolean) {
         views.setTextColor(id, Color.parseColor(color))
     }
 
-    fun primary(views: RemoteViews, id: Int, wide: Boolean = false) {
+    fun primary(views: RemoteViews, id: Int) {
         if (theme != "system") {
             views.setTextColor(id, Color.parseColor(if (dark) "#102942" else "#FFFFFF"))
-            views.setInt(id, "setBackgroundResource", if (wide) {
-                if (dark) R.drawable.widget_cta_dark else R.drawable.widget_cta_light
-            } else {
-                if (dark) R.drawable.widget_plus_dark else R.drawable.widget_plus_light
-            })
-        }
-    }
-
-    fun secondary(views: RemoteViews, id: Int) {
-        text(views, id)
-        if (theme != "system") {
-            views.setInt(id, "setBackgroundResource", if (dark) R.drawable.widget_minus_dark else R.drawable.widget_minus_light)
+            views.setInt(id, "setBackgroundResource", if (dark) R.drawable.widget_cta_dark else R.drawable.widget_cta_light)
         }
     }
 
@@ -102,7 +95,7 @@ internal data class WidgetColors(val theme: String, val opaque: Boolean) {
 }
 
 internal object CounterWidgetViews {
-    fun update(context: Context, affected: Set<String>?, errors: Set<Int>) {
+    fun update(context: Context, affected: Set<String>?, widgets: Set<Int>, errors: Set<Int>) {
         val manager = AppWidgetManager.getInstance(context)
         val widgets = CounterWidgetProvider.boundWidgets(context, manager)
         if (widgets.isEmpty()) return
@@ -115,18 +108,29 @@ internal object CounterWidgetViews {
         for ((id, widgetSize) in widgets) {
             try {
                 val options = CounterWidgetPreferences.get(context, id)
-                val counters = snapshot?.let(options::select).orEmpty()
-                if (snapshot != null && affected != null && counters.none { it.id in affected }) continue
+                val configured = snapshot?.let(options::select).orEmpty()
+                val active = snapshot?.let { options.activeCategory(it, configured) }
+                val counters = options.filter(configured, active)
+                if (snapshot != null && affected != null && id !in widgets && counters.none { it.id in affected }) continue
+                val tabs = CategoryTabs(buildList {
+                    if (snapshot != null && snapshot.categories.isNotEmpty() && configured.isNotEmpty()) {
+                        add(null to context.getString(R.string.widget_category_all))
+                        if (configured.any { it.categoryId == null }) {
+                            add(UNCATEGORIZED to context.getString(R.string.widget_category_unassigned))
+                        }
+                        snapshot.categories.forEach { add(it.id to it.name) }
+                    }
+                }, active, options.categoryStart)
                 val colors = WidgetColors.from(options, snapshot)
                 val dimensions = manager.getAppWidgetOptions(id)
                 val sizes = availableSizes(context, dimensions, widgetSize)
                 val useCollectionItems = Build.VERSION.SDK_INT >= 31 && counters.size * sizes.size <= INLINE_ROWS
                 val results = sizes.associate { (key, size) ->
-                    key to render(context, id, size, snapshot, counters, colors, id in errors, useCollectionItems)
+                    key to render(context, id, size, snapshot, configured, counters, tabs, colors, id in errors, useCollectionItems)
                 }
                 val views = if (Build.VERSION.SDK_INT >= 31 && results.size > 1) RemoteViews(results) else results.values.first()
                 manager.updateAppWidget(id, views)
-                if (!useCollectionItems && counters.size > 1) refreshLegacyRows(manager, id)
+                if (!useCollectionItems && counters.isNotEmpty()) refreshLegacyRows(manager, id)
             } catch (error: Exception) {
                 Log.e("CounterWidget", "Unable to update widget $id", error)
             }
@@ -151,17 +155,23 @@ internal object CounterWidgetViews {
     }
 
     private fun render(
-        context: Context, id: Int, size: Size, snapshot: WidgetSnapshot?, counters: List<WidgetCounter>,
-        colors: WidgetColors, failedWrite: Boolean, inline: Boolean,
+        context: Context, id: Int, size: Size, snapshot: WidgetSnapshot?, configured: List<WidgetCounter>,
+        counters: List<WidgetCounter>, tabs: CategoryTabs, colors: WidgetColors, failedWrite: Boolean, inline: Boolean,
     ): RemoteViews {
         val availableHeight = if (size.narrow) 156f else 143f
-        val largeText = context.resources.configuration.fontScale >= 1.7f && size.height < availableHeight
+        val fontScale = context.resources.configuration.fontScale
+        val largeText = fontScale >= 1.7f && size.height < availableHeight
+        val resources = context.resources
+        val barHeight = resources.getDimension(R.dimen.widget_category_bar_height) / resources.displayMetrics.density
+        val body = if (tabs.visible) size.copy(height = size.height - barHeight) else size
+        val focusFits = !body.narrow || body.height >= 44 + 46 * fontScale
         return when {
-            size.tiny || largeText -> shortcut(context, id, colors, counters.singleOrNull())
-            snapshot == null || failedWrite -> status(context, id, colors, if (failedWrite) "write" else "error", counters.singleOrNull())
-            counters.isEmpty() -> status(context, id, colors, if (snapshot.counters.isEmpty()) "empty" else "select")
-            counters.size == 1 -> focus(context, id, size, counters.single(), colors)
-            else -> collection(context, id, size, counters, colors, inline)
+            size.tiny || largeText -> shortcut(context, id, colors, configured.singleOrNull())
+            snapshot == null || failedWrite -> status(context, id, colors, if (failedWrite) "write" else "error", configured.singleOrNull())
+            configured.isEmpty() -> status(context, id, colors, if (snapshot.counters.isEmpty()) "empty" else "select")
+            configured.size == 1 && counters.size == 1 && (!tabs.visible || focusFits) ->
+                focus(context, id, body, counters.single(), colors, tabs)
+            else -> collection(context, id, body, counters, colors, inline, tabs, configured.size > 1)
         }
     }
 
@@ -172,11 +182,11 @@ internal object CounterWidgetViews {
             setOnClickPendingIntent(android.R.id.background, launch(context, id, if (counter == null) "home" else "detail", counter?.id))
         }
 
-    private fun focus(context: Context, id: Int, size: Size, counter: WidgetCounter, colors: WidgetColors) =
-        RemoteViews(context.packageName, if (size.narrow) R.layout.widget_focus else R.layout.widget_focus_wide).apply {
-            colors.panel(this)
+    private fun focus(context: Context, id: Int, size: Size, counter: WidgetCounter, colors: WidgetColors, tabs: CategoryTabs): RemoteViews {
+        val content = RemoteViews(context.packageName, if (size.narrow) R.layout.widget_focus else R.layout.widget_focus_wide).apply {
+            if (tabs.visible) setInt(android.R.id.background, "setBackgroundResource", 0) else colors.panel(this)
             colors.text(this, R.id.widget_title)
-            colors.text(this, R.id.widget_count)
+            setTextColor(R.id.widget_count, counter.color)
             colors.text(this, R.id.widget_today, secondary = true)
             setTextViewText(R.id.widget_title, counter.displayName)
             val shortCount = readableCount(counter.today, if (size.narrow) 6 else 8)
@@ -188,6 +198,8 @@ internal object CounterWidgetViews {
                 setViewVisibility(R.id.widget_number_spacer, visibility)
             }
             val font = when {
+                size.narrow && size.height < 108f -> 22f
+                size.height < 112f -> 30f
                 shortCount.length > 7 -> 27f
                 shortCount.length > 5 -> 35f
                 shortCount.length > 3 || size.compactNumber -> 39f
@@ -198,7 +210,7 @@ internal object CounterWidgetViews {
             setTextViewTextSize(R.id.widget_count, TypedValue.COMPLEX_UNIT_SP, safeSize)
             setContentDescription(R.id.widget_details, detailsDescription(context, counter))
             setOnClickPendingIntent(R.id.widget_details, launch(context, id, "detail", counter.id))
-            actions(context, this, colors, counter) { view, delta ->
+            actions(context, this, counter) { view, delta ->
                 val intent = Intent(context, CounterWidgetProvider::class.java).apply {
                     action = CounterWidgetProvider.ADJUST
                     data = CounterWidgetProvider.identity(context, id, "count/$delta", counter.id)
@@ -209,13 +221,21 @@ internal object CounterWidgetViews {
                 setOnClickPendingIntent(view, PendingIntent.getBroadcast(context, 0, intent, immutableFlags))
             }
         }
+        if (!tabs.visible) return content
+        return RemoteViews(context.packageName, R.layout.widget_focus_categories).apply {
+            colors.panel(this)
+            categoryBar(context, id, this, size, colors, tabs, showAction = false)
+            removeAllViews(R.id.widget_focus_content)
+            addView(R.id.widget_focus_content, content)
+        }
+    }
 
     private fun status(context: Context, id: Int, colors: WidgetColors, state: String, last: WidgetCounter? = null) =
         RemoteViews(context.packageName, R.layout.widget_status).apply {
             colors.panel(this)
             colors.text(this, R.id.widget_title)
             colors.text(this, R.id.widget_note, secondary = true)
-            colors.primary(this, R.id.widget_cta, wide = true)
+            colors.primary(this, R.id.widget_cta)
             val title: Int
             val note: CharSequence
             val label: Int
@@ -254,6 +274,7 @@ internal object CounterWidgetViews {
 
     private fun collection(
         context: Context, id: Int, size: Size, counters: List<WidgetCounter>, colors: WidgetColors, inline: Boolean,
+        tabs: CategoryTabs, showAction: Boolean,
     ) = RemoteViews(context.packageName, R.layout.widget_list).apply {
         val rowSize = when {
             size.narrow -> WidgetRowSize.NARROW
@@ -261,14 +282,26 @@ internal object CounterWidgetViews {
             else -> WidgetRowSize.SHORT
         }
         colors.panel(this)
+        val categoryVisible = tabs.visible
+        setViewVisibility(R.id.widget_list_header, if (categoryVisible) View.GONE else View.VISIBLE)
+        if (categoryVisible) {
+            categoryBar(context, id, this, size, colors, tabs, showAction)
+        } else {
+            setViewVisibility(R.id.widget_category_bar, View.GONE)
+        }
+        if (counters.isEmpty()) {
+            colors.text(this, R.id.widget_list_empty, secondary = true)
+            setViewVisibility(R.id.widget_list_empty, View.VISIBLE)
+            setViewVisibility(R.id.widget_list, View.GONE)
+            return@apply
+        }
+        setViewVisibility(R.id.widget_list_empty, View.GONE)
+        setViewVisibility(R.id.widget_list, View.VISIBLE)
         colors.text(this, R.id.widget_title)
         colors.text(this, R.id.widget_today, secondary = true)
-        colors.header(this, R.id.widget_header_action)
         setTextViewText(R.id.widget_today, context.getString(R.string.widget_list_count, counters.size))
         setViewVisibility(R.id.widget_today, if (size.narrow) View.GONE else View.VISIBLE)
-        setTextViewText(R.id.widget_header_action, if (size.narrow) "↗" else "+")
-        setContentDescription(R.id.widget_header_action, context.getString(if (size.narrow) R.string.widget_open else R.string.widget_add))
-        setOnClickPendingIntent(R.id.widget_header_action, launch(context, id, if (size.narrow) "home" else "add"))
+        headerAction(context, id, this, R.id.widget_header_action, size, colors)
         setOnClickPendingIntent(R.id.widget_title, launch(context, id, "home"))
         val template = Intent(context, CounterWidgetRowActivity::class.java).apply {
             action = CounterWidgetProvider.ROW
@@ -284,6 +317,65 @@ internal object CounterWidgetViews {
         } else {
             attachLegacyRows(context, this, id, rowSize)
         }
+    }
+
+    private fun categoryBar(
+        context: Context, id: Int, views: RemoteViews, size: Size, colors: WidgetColors,
+        tabs: CategoryTabs, showAction: Boolean,
+    ) {
+        val width = size.width - 8 - if (showAction) 32 else 0
+        val tabWidth = 60 * context.resources.configuration.fontScale.coerceAtLeast(1f)
+        val overflow = tabs.options.size > (width / tabWidth).toInt()
+        val capacity = if (overflow) ((width - 64) / tabWidth).toInt().coerceAtLeast(1) else tabs.options.size
+        val savedStart = tabs.options.indexOfFirst { it.first == tabs.start }.coerceAtLeast(0)
+        val start = savedStart / capacity * capacity
+        val end = (start + capacity).coerceAtMost(tabs.options.size)
+
+        views.setViewVisibility(R.id.widget_category_bar, View.VISIBLE)
+        views.removeAllViews(R.id.widget_category_items)
+        for ((category, label) in tabs.options.subList(start, end)) {
+            val selected = category == tabs.selected
+            val chip = RemoteViews(context.packageName, if (selected) R.layout.widget_category_selected else R.layout.widget_category)
+            if (selected) colors.primary(chip, R.id.widget_category)
+            else colors.text(chip, R.id.widget_category, secondary = true)
+            chip.setTextViewText(R.id.widget_category, label)
+            chip.setContentDescription(R.id.widget_category, if (selected) context.getString(R.string.widget_category_selected, label) else label)
+            chip.setOnClickPendingIntent(R.id.widget_category, categoryAction(context, id, CounterWidgetProvider.SELECT_CATEGORY, category))
+            views.addView(R.id.widget_category_items, chip)
+        }
+        fun scrollButton(view: Int, target: Int, available: Boolean) {
+            views.setViewVisibility(view, when {
+                !overflow -> View.GONE
+                available -> View.VISIBLE
+                else -> View.INVISIBLE
+            })
+            colors.header(views, view)
+            if (available) {
+                val category = tabs.options[target].first
+                views.setOnClickPendingIntent(view, categoryAction(context, id, CounterWidgetProvider.SCROLL_CATEGORIES, category))
+            }
+        }
+        scrollButton(R.id.widget_category_previous, (start - capacity).coerceAtLeast(0), start > 0)
+        scrollButton(R.id.widget_category_next, end, end < tabs.options.size)
+        views.setViewVisibility(R.id.widget_category_action, if (showAction) View.VISIBLE else View.GONE)
+        if (showAction) headerAction(context, id, views, R.id.widget_category_action, size, colors)
+    }
+
+    private fun categoryAction(context: Context, id: Int, action: String, category: String?): PendingIntent {
+        val intent = Intent(context, CounterWidgetProvider::class.java).apply {
+            this.action = action
+            data = CounterWidgetProvider.identity(context, id, action, category)
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            putExtra(CounterWidgetProvider.CATEGORY_ID, category)
+        }
+        return PendingIntent.getBroadcast(context, 0, intent, immutableFlags)
+    }
+
+    private fun headerAction(context: Context, id: Int, views: RemoteViews, view: Int, size: Size, colors: WidgetColors) {
+        colors.header(views, view)
+        views.setTextViewText(view, if (size.narrow) "↗" else "+")
+        views.setContentDescription(view, context.getString(if (size.narrow) R.string.widget_open else R.string.widget_add))
+        views.setOnClickPendingIntent(view, launch(context, id, if (size.narrow) "home" else "add"))
     }
 
     @Suppress("DEPRECATION")
@@ -310,7 +402,7 @@ internal object CounterWidgetViews {
         return RemoteViews(context.packageName, layout).apply {
             colors.row(this)
             colors.text(this, R.id.widget_title)
-            colors.text(this, R.id.widget_count)
+            setTextColor(R.id.widget_count, counter.color)
             if (size == WidgetRowSize.TALL) colors.text(this, R.id.widget_today, secondary = true)
             setTextViewText(R.id.widget_title, counter.displayName)
             val value = readableCount(counter.today, 6)
@@ -318,10 +410,8 @@ internal object CounterWidgetViews {
             if (value.length > 4) setTextViewTextSize(R.id.widget_count, TypedValue.COMPLEX_UNIT_SP, 17f)
             setContentDescription(R.id.widget_details, detailsDescription(context, counter))
             setOnClickFillInIntent(R.id.widget_details, rowAction(counter.id, 0))
-            if (size != WidgetRowSize.NARROW) {
-                actions(context, this, colors, counter) { view, delta ->
-                    setOnClickFillInIntent(view, rowAction(counter.id, delta))
-                }
+            actions(context, this, counter) { view, delta ->
+                setOnClickFillInIntent(view, rowAction(counter.id, delta))
             }
         }
     }
@@ -332,10 +422,10 @@ internal object CounterWidgetViews {
     }
 
     private inline fun actions(
-        context: Context, views: RemoteViews, colors: WidgetColors, counter: WidgetCounter, click: (Int, Int) -> Unit,
+        context: Context, views: RemoteViews, counter: WidgetCounter, click: (Int, Int) -> Unit,
     ) {
-        colors.primary(views, R.id.widget_plus)
-        colors.secondary(views, R.id.widget_minus)
+        views.setInt(R.id.widget_plus, "setColorFilter", counter.color)
+        views.setInt(R.id.widget_minus, "setColorFilter", counter.color)
         views.setContentDescription(R.id.widget_minus, context.getString(R.string.widget_subtract_description, counter.displayName))
         views.setContentDescription(R.id.widget_plus, context.getString(R.string.widget_add_description, counter.displayName))
         click(R.id.widget_minus, -1)
@@ -403,7 +493,8 @@ class CounterWidgetCollectionService : RemoteViewsService() {
         override fun onDataSetChanged() {
             val options = CounterWidgetPreferences.get(applicationContext, widgetId)
             val snapshot = runCatching { WidgetSnapshot(CounterWidgetStore.read(applicationContext)) }.getOrNull() ?: return
-            rows = options.select(snapshot)
+            val configured = options.select(snapshot)
+            rows = options.filter(configured, options.activeCategory(snapshot, configured))
             colors = WidgetColors.from(options, snapshot)
         }
     }
