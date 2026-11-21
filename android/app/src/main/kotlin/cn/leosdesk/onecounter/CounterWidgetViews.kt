@@ -97,15 +97,15 @@ internal data class WidgetColors(val theme: String, val opaque: Boolean) {
 internal object CounterWidgetViews {
     fun update(context: Context, affected: Set<String>?, widgets: Set<Int>, errors: Set<Int>) {
         val manager = AppWidgetManager.getInstance(context)
-        val widgets = CounterWidgetProvider.boundWidgets(context, manager)
-        if (widgets.isEmpty()) return
+        val boundWidgets = CounterWidgetProvider.boundWidgets(context, manager)
+        if (boundWidgets.isEmpty()) return
         val snapshot = try {
             WidgetSnapshot(CounterWidgetStore.read(context))
         } catch (error: Exception) {
             Log.e("CounterWidget", "Unable to read counters", error)
             null
         }
-        for ((id, widgetSize) in widgets) {
+        for ((id, widgetSize) in boundWidgets) {
             try {
                 val options = CounterWidgetPreferences.get(context, id)
                 val configured = snapshot?.let(options::select).orEmpty()
