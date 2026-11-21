@@ -4,6 +4,15 @@ import 'dart:math';
 
 import 'package:characters/characters.dart';
 
+const appVersion = String.fromEnvironment(
+  'FLUTTER_BUILD_NAME',
+  defaultValue: '1.0.3',
+);
+const appBuild = String.fromEnvironment(
+  'FLUTTER_BUILD_NUMBER',
+  defaultValue: '7003',
+);
+
 final _emojiPattern = RegExp(
   // Unicode property escapes are supported at runtime with unicode enabled.
   // ignore: valid_regexps
@@ -361,8 +370,8 @@ class CounterData {
         'created_at': now,
         'updated_at': now,
       },
-      'appVersion': '1.0.2',
-      'buildNumber': '7002',
+      'appVersion': appVersion,
+      'buildNumber': appBuild,
       'developer': '@leo的课桌',
       'appWebsite': 'leosdesk.cn',
     };

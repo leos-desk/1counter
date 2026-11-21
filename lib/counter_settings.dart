@@ -220,10 +220,17 @@ class CounterSettings extends StatelessWidget {
           (
             Icons.update,
             '更新说明',
-            '1.0.2 · 7002\n\n'
-                '点击计数器操作页的大数字，可在今日计数和总计数之间切换。'
-                '每个计数器会独立记住选择，重启应用后仍会保留，直到再次手动切换。\n\n'
-                '支持多个计数器、每日记录、分类管理及本地 JSON 备份。复刻版支持导入旧版 1.0.2 导出的 v2 备份。',
+            '$appVersion · $appBuild\n\n'
+                '这是 1counter 在原始数据丢失后重建的版本。'
+                '如果保留了旧版导出的 v2 JSON 备份，可在「设置 → 从本地备份恢复」迁移计数器和日志。\n\n'
+                '桌面小组件\n'
+                '• 支持 2×2、4×2 和 4×4，可在桌面直接加减计数。\n'
+                '• 支持按分类筛选和左右翻页，数值与方形加减按钮使用各计数器的配色。\n'
+                '• 从设置添加时可选择尺寸。若桌面未弹出确认，可按提示从「卡片」或「小组件」手动添加。\n\n'
+                '应用内体验\n'
+                '• 首页分类侧栏支持筛选、排序、编辑、合并和删除。手动排序模式下，按住计数器并移动即可排序。\n'
+                '• 计数器可设置 Emoji，应用内和桌面小组件同步显示。\n'
+                '• 点击计数器操作页的大数字可切换今日计数和总计数。每个计数器会记住选择，重启后仍保留。',
           ),
           (
             Icons.feedback_outlined,
@@ -282,11 +289,11 @@ class _InfoPage extends StatelessWidget {
                     style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
                   ),
                 ),
-                const Center(child: Text('版本 1.0.2 复刻版')),
+                const Center(child: Text('版本 $appVersion · 构建 $appBuild')),
                 const SizedBox(height: 24),
                 sectionTitle(context, '产品介绍'),
                 const SizedBox(height: 8),
-                const Text('一个本地计数器工具，用于记录多个项目的每日次数，并查看日志和统计。'),
+                const Text('1counter 在原始数据丢失后重建，用于记录多个项目的每日次数，并查看日志和统计。'),
                 const SizedBox(height: 24),
                 sectionTitle(context, '特点'),
                 const SizedBox(height: 8),
