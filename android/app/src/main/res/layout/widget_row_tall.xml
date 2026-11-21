@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_row"
+    android:layout_width="match_parent"
+    android:layout_height="60dp"
+    android:background="@drawable/widget_row"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="14dp"
+    android:paddingEnd="0dp">
+    <LinearLayout
+        android:id="@+id/widget_details"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:importantForAccessibility="yes"
+        android:orientation="horizontal"
+        android:paddingEnd="8dp">
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingEnd="5dp">
+            <TextView
+                android:id="@+id/widget_title"
+                style="@style/CounterWidget.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no" />
+            <TextView
+                android:id="@+id/widget_today"
+                style="@style/CounterWidget.Note"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:importantForAccessibility="no"
+                android:text="@string/widget_step" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/widget_count"
+            style="@style/CounterWidget.Digits"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:maxWidth="90dp"
+            android:textSize="24sp" />
+    </LinearLayout>
+    <Button
+            android:id="@+id/widget_minus"
+            style="@style/CounterWidget.Minus" />
+        <Button
+            android:id="@+id/widget_plus"
+            style="@style/CounterWidget.Plus"
+            android:layout_marginStart="8dp" />
+</LinearLayout>

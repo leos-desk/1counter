@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_panel"
+    android:clipToOutline="true"
+    android:clickable="true"
+    android:focusable="true"
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp">
+    <TextView
+        android:id="@+id/widget_title"
+        style="@style/CounterWidget.Title"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:text="@string/widget_open" />
+</FrameLayout>

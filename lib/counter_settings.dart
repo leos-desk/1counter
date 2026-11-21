@@ -18,6 +18,7 @@ class CounterSettings extends StatelessWidget {
         '${twoDigits(now.hour)}${twoDigits(now.minute)}${twoDigits(now.second)}';
     final filename = 'local_counter_backup_${date}_$time.json';
     try {
+      await data.refreshWidgetChanges();
       final path = await FilePicker.platform.saveFile(
         dialogTitle: '导出本地备份',
         fileName: filename,
@@ -57,12 +58,7 @@ class CounterSettings extends StatelessWidget {
         label: '覆盖恢复',
       );
       if (!proceed || !context.mounted) return;
-      data
-        ..counters = imported.counters
-        ..categories = imported.categories
-        ..categoryInfo = imported.categoryInfo
-        ..theme = imported.theme
-        ..haptics = imported.haptics;
+      data.replaceWith(imported);
       save();
       showMessage(context, '备份已恢复');
     } catch (_) {
@@ -93,6 +89,21 @@ class CounterSettings extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
       children: [
+        if (data.persistence != null) ...[
+          SettingsHeading('桌面小组件'),
+          ListTile(
+            leading: const Icon(Icons.widgets_outlined),
+            title: const Text('添加到桌面'),
+            onTap: () async {
+              final accepted = await counterWidgetChannel.invokeMethod<bool>(
+                'pin',
+              );
+              if (accepted != true && context.mounted) {
+                showMessage(context, '长按桌面空白处，在小组件中选择 1Counter');
+              }
+            },
+          ),
+        ],
         SettingsHeading('外观'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -169,7 +180,10 @@ class CounterSettings extends StatelessWidget {
           (
             Icons.update,
             '更新说明',
-            '1.0.2 · 7002\n\n支持多个计数器、每日记录、分类管理及本地 JSON 备份。复刻版支持导入旧版 1.0.2 导出的 v2 备份。',
+            '1.0.2 · 7002\n\n'
+            '点击计数器操作页的大数字，可在今日计数和总计数之间切换。'
+            '每个计数器会独立记住选择，重启应用后仍会保留，直到再次手动切换。\n\n'
+            '支持多个计数器、每日记录、分类管理及本地 JSON 备份。复刻版支持导入旧版 1.0.2 导出的 v2 备份。',
           ),
           (
             Icons.feedback_outlined,
@@ -188,7 +202,7 @@ class CounterSettings extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push<void>(
               context,
-                MaterialPageRoute(builder: (_) => _InfoPage(title, text)),
+              MaterialPageRoute(builder: (_) => _InfoPage(title, text)),
             ),
           ),
         ListTile(
@@ -480,7 +494,7 @@ class _ArchivePageState extends State<ArchivePage> {
                         Icons.archive_outlined,
                         color: Color(counter.color),
                       ),
-                      title: Text(counter.name),
+                      title: Text(counter.displayName),
                       subtitle: Text('总计 ${counter.total}'),
                       onTap: () => widget.onCounter(counter),
                       trailing: TextButton(

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_ink">#F1F7FF</color>
+    <color name="widget_muted">#B3C8E0</color>
+    <color name="widget_accent">#9AC7FF</color>
+    <color name="widget_on_accent">#102942</color>
+    <color name="widget_divider">#557799BE</color>
+    <item name="widget_panel" type="drawable">@drawable/widget_panel_dark</item>
+    <item name="widget_panel_solid" type="drawable">@drawable/widget_panel_solid_dark</item>
+    <item name="widget_row" type="drawable">@drawable/widget_row_dark</item>
+    <item name="widget_cta" type="drawable">@drawable/widget_cta_dark</item>
+    <item name="widget_plus" type="drawable">@drawable/widget_plus_dark</item>
+    <item name="widget_minus" type="drawable">@drawable/widget_minus_dark</item>
+</resources>

@@ -97,12 +97,13 @@ class _CounterDetailState extends State<CounterDetail> {
 
   @override
   Widget build(BuildContext context) {
+    WidgetCounterChanges.watch(context);
     return DefaultTabController(
       length: 3,
       child: Scaffold(
         appBar: counterBar(
           context,
-          counter.name,
+          counter.displayName,
           actions: [
             IconButton(
               onPressed: edit,
@@ -141,23 +142,56 @@ class _CounterDetailState extends State<CounterDetail> {
     final month = DateTime(today.year, today.month);
     final count = counter.on(today);
     final goal = counter.goal;
+    final totalAsPrimary = counter.totalAsPrimary;
+    final primaryCount = totalAsPrimary ? counter.total : count;
+    final primaryLabel = totalAsPrimary ? '总计数' : '今日计数';
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          '$count',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 44,
-            height: 1.04,
-            fontWeight: FontWeight.w700,
-            color: color,
+        Center(
+          child: Semantics(
+            hint: totalAsPrimary ? '切换为今日计数' : '切换为总计数',
+            child: TextButton(
+              onPressed: () {
+                setState(() => counter.totalAsPrimary = !counter.totalAsPrimary);
+                widget.save();
+              },
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.onSurface,
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '$primaryCount',
+                      style: TextStyle(
+                        fontSize: 44,
+                        height: 1.04,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(child: Text(primaryLabel)),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.swap_horiz, size: 16),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
-        const Text('今日计数', textAlign: TextAlign.center),
         if (counter.showTotal)
           Text(
-            '总计 ${counter.total}',
+            totalAsPrimary ? '今日 $count' : '总计 ${counter.total}',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12),
           ),
