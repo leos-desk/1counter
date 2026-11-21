@@ -14,7 +14,7 @@
         android:orientation="vertical"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginBottom="56dp"
+        android:layout_marginBottom="44dp"
         android:gravity="center">
         <TextView
             android:id="@+id/widget_title"
@@ -54,18 +54,10 @@
                 android:text="@string/widget_today" />
         </LinearLayout>
     </LinearLayout>
-    <LinearLayout
+    <include
+        layout="@layout/widget_counter_actions"
         android:layout_width="wrap_content"
-        android:layout_height="48dp"
+        android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="8dp"
-        android:orientation="horizontal">
-        <Button
-            android:id="@+id/widget_minus"
-            style="@style/CounterWidget.Minus" />
-        <Button
-            android:id="@+id/widget_plus"
-            style="@style/CounterWidget.Plus"
-            android:layout_marginStart="8dp" />
-    </LinearLayout>
+        android:layout_marginBottom="8dp" />
 </FrameLayout>

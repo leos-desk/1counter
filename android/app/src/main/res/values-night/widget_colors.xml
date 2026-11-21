@@ -9,6 +9,4 @@
     <item name="widget_panel_solid" type="drawable">@drawable/widget_panel_solid_dark</item>
     <item name="widget_row" type="drawable">@drawable/widget_row_dark</item>
     <item name="widget_cta" type="drawable">@drawable/widget_cta_dark</item>
-    <item name="widget_plus" type="drawable">@drawable/widget_plus_dark</item>
-    <item name="widget_minus" type="drawable">@drawable/widget_minus_dark</item>
 </resources>

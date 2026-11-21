@@ -41,11 +41,5 @@
             android:layout_height="wrap_content"
             android:textSize="53sp" />
     </LinearLayout>
-    <Button
-            android:id="@+id/widget_minus"
-            style="@style/CounterWidget.Minus" />
-        <Button
-            android:id="@+id/widget_plus"
-            style="@style/CounterWidget.Plus"
-            android:layout_marginStart="8dp" />
+    <include layout="@layout/widget_counter_actions" />
 </LinearLayout>

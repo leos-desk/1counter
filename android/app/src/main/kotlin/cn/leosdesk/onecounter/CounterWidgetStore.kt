@@ -14,15 +14,29 @@ import java.util.concurrent.Executors
 
 internal const val WIDGET_REVISION = "widget_revision"
 
-internal data class WidgetCounter(val id: String, val displayName: String, val today: Long, val onHome: Boolean)
+internal data class WidgetCounter(
+    val id: String,
+    val displayName: String,
+    val today: Long,
+    val onHome: Boolean,
+    val color: Int,
+    val categoryId: String?,
+)
+
+internal data class WidgetCategory(val id: String, val name: String)
 
 internal fun JSONArray.objects() = (0 until length()).asSequence().map(::getJSONObject)
 
 internal class WidgetSnapshot(body: JSONObject?) {
     val theme = body?.optJSONObject("settings")?.optString("theme_mode") ?: "system"
+    val categories = body?.getJSONArray("categories")?.objects()
+        ?.sortedBy { it.optInt("sort_order") }
+        ?.map { WidgetCategory(it.getString("id"), it.getString("name")) }
+        ?.toList().orEmpty()
     val counters: List<WidgetCounter>
 
     init {
+        val categoryIds = categories.mapTo(mutableSetOf()) { it.id }
         val day = widgetDate(Date())
         val amounts = mutableMapOf<String, Long>()
         body?.getJSONArray("logs")?.objects()?.forEach { event ->
@@ -39,7 +53,11 @@ internal class WidgetSnapshot(body: JSONObject?) {
                 val name = row.getString("name")
                 val emoji = (row.opt("emoji") as? String)?.takeIf { it.isNotBlank() }
                 val displayName = if (emoji == null) name else "$emoji $name"
-                WidgetCounter(id, displayName, amounts[id] ?: 0, row.optInt("show_on_dashboard", 1) != 0)
+                WidgetCounter(
+                    id, displayName, amounts[id] ?: 0, row.optInt("show_on_dashboard", 1) != 0,
+                    row.optLong("color", 0xff0b63f6L).toInt(),
+                    (row.opt("category_id") as? String)?.takeIf { it in categoryIds },
+                )
             }?.toList().orEmpty()
     }
 }

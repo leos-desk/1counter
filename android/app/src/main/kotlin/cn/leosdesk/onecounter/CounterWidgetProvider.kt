@@ -33,7 +33,7 @@ class CounterWidgetProvider : AppWidgetProvider() {
     override fun onRestored(context: Context, oldIds: IntArray, newIds: IntArray) {
         val previous = oldIds.map { CounterWidgetPreferences.get(context, it) }
         oldIds.forEach { CounterWidgetPreferences.remove(context, it) }
-        newIds.zip(previous).forEach { (id, options) -> CounterWidgetPreferences.set(context, id, options) }
+        newIds.zip(previous).forEach { (id, options) -> CounterWidgetPreferences.restore(context, id, options) }
     }
 
     override fun onDisabled(context: Context) {
@@ -59,6 +59,18 @@ class CounterWidgetProvider : AppWidgetProvider() {
                 val id = widgetId(intent)
                 if (isBound(app, id)) CounterWidgetUpdates.retry(app, id)
             }
+            SELECT_CATEGORY, SCROLL_CATEGORIES -> {
+                val id = widgetId(intent)
+                if (!isBound(app, id)) return
+                val category = intent.getStringExtra(CATEGORY_ID)
+                if (intent.action == SELECT_CATEGORY) {
+                    CounterWidgetPreferences.setCategory(app, id, category)
+                } else {
+                    CounterWidgetPreferences.scrollCategories(app, id, category)
+                }
+                val pending = goAsync()
+                CounterWidgetUpdates.schedule(app, id) { pending.finish() }
+            }
             DAY_CHANGE, Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 updateFromBroadcast(app)
@@ -77,9 +89,12 @@ class CounterWidgetProvider : AppWidgetProvider() {
         internal const val ADJUST = "cn.leosdesk.onecounter.widget.ADJUST"
         internal const val RETRY = "cn.leosdesk.onecounter.widget.RETRY"
         internal const val ROW = "cn.leosdesk.onecounter.widget.ROW"
+        internal const val SELECT_CATEGORY = "cn.leosdesk.onecounter.widget.SELECT_CATEGORY"
+        internal const val SCROLL_CATEGORIES = "cn.leosdesk.onecounter.widget.SCROLL_CATEGORIES"
         private const val DAY_CHANGE = "cn.leosdesk.onecounter.widget.DAY_CHANGE"
         internal const val SCREEN = "screen"
         internal const val COUNTER_ID = "counterId"
+        internal const val CATEGORY_ID = "categoryId"
         internal const val DELTA = "delta"
 
         internal fun component(context: Context) = ComponentName(context, CounterWidgetProvider::class.java)
@@ -180,6 +195,7 @@ class CounterWidgetRowActivity : Activity() {
 internal object CounterWidgetUpdates {
     private val handler = Handler(Looper.getMainLooper())
     private val counterIds = mutableSetOf<String>()
+    private val widgetIds = mutableSetOf<Int>()
     private val failedWidgets = mutableSetOf<Int>()
     private val completions = mutableListOf<() -> Unit>()
     private var all = false
@@ -187,8 +203,8 @@ internal object CounterWidgetUpdates {
     private var notifyApp = false
     var onCounterChanged: (() -> Unit)? = null
 
-    fun schedule(context: Context, completion: (() -> Unit)? = null) = handler.post {
-        all = true
+    fun schedule(context: Context, widgetId: Int? = null, completion: (() -> Unit)? = null) = handler.post {
+        if (widgetId == null) all = true else widgetIds.add(widgetId)
         if (completion != null) completions.add(completion)
         enqueue(context.applicationContext)
     }
@@ -216,10 +232,12 @@ internal object CounterWidgetUpdates {
         queued = true
         handler.postDelayed({
             val affected = if (all) null else counterIds.toSet()
+            val widgets = widgetIds.toSet()
             val errors = failedWidgets.toSet()
             val completed = completions.toList()
             all = false
             counterIds.clear()
+            widgetIds.clear()
             completions.clear()
             queued = false
             if (notifyApp) {
@@ -228,7 +246,7 @@ internal object CounterWidgetUpdates {
             }
             CounterWidgetStore.worker.execute {
                 try {
-                    CounterWidgetViews.update(app, affected, errors)
+                    CounterWidgetViews.update(app, affected, widgets, errors)
                 } finally {
                     completed.forEach { it() }
                 }
