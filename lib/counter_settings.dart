@@ -13,7 +13,7 @@ class CounterSettings extends StatelessWidget {
   final ValueChanged<Counter> onCounter;
   final VoidCallback onCategories;
 
-  Future<void> pinWidget(BuildContext context) async {
+  Future<void> _pinWidget(BuildContext context) async {
     final size = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -33,10 +33,29 @@ class CounterSettings extends StatelessWidget {
       ),
     );
     if (size == null || !context.mounted) return;
-    final accepted = await counterWidgetChannel.invokeMethod<bool>('pin', size);
-    if (accepted != true && context.mounted) {
-      showMessage(context, '长按桌面空白处，在 1Counter 小组件中选择对应尺寸');
+
+    var requested = false;
+    try {
+      requested =
+          await counterWidgetChannel.invokeMethod<bool>('pin', size) == true;
+    } on PlatformException {
+      // The manual path is still available if the native request fails.
     }
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 10),
+          showCloseIcon: true,
+          content: Text(
+            '${requested ? '如果桌面没有弹出确认，' : '请'}'
+            '长按桌面空白处，打开「卡片」（卡片中心）或「小组件」，'
+            '搜索 1counter 后添加。',
+          ),
+        ),
+      );
   }
 
   Future<void> export(BuildContext context) async {
@@ -122,7 +141,7 @@ class CounterSettings extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.widgets_outlined),
             title: const Text('添加到桌面'),
-            onTap: () => pinWidget(context),
+            onTap: () => _pinWidget(context),
           ),
         ],
         SettingsHeading('外观'),
@@ -202,9 +221,9 @@ class CounterSettings extends StatelessWidget {
             Icons.update,
             '更新说明',
             '1.0.2 · 7002\n\n'
-            '点击计数器操作页的大数字，可在今日计数和总计数之间切换。'
-            '每个计数器会独立记住选择，重启应用后仍会保留，直到再次手动切换。\n\n'
-            '支持多个计数器、每日记录、分类管理及本地 JSON 备份。复刻版支持导入旧版 1.0.2 导出的 v2 备份。',
+                '点击计数器操作页的大数字，可在今日计数和总计数之间切换。'
+                '每个计数器会独立记住选择，重启应用后仍会保留，直到再次手动切换。\n\n'
+                '支持多个计数器、每日记录、分类管理及本地 JSON 备份。复刻版支持导入旧版 1.0.2 导出的 v2 备份。',
           ),
           (
             Icons.feedback_outlined,
