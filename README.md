@@ -1,9 +1,9 @@
 <p align="center"><img src="docs/readme/icon.png" width="76" alt="1Counter"></p>
 <h1 align="center">1Counter</h1>
 <p align="center"><strong>Every count matters.</strong></p>
-<p align="center">A lightweight offline counter for Android. Count today, see your progress over time.</p>
+<p align="center">A lightweight offline counter for Android. Track multiple activities, set daily goals, and see your progress over time.</p>
 
-<p align="center">Android 7.0+ · No ads · No account · Local storage</p>
+<p align="center">Android 7.0+ · Free · No ads · No account required</p>
 
 <p align="center"><a href="https://github.com/leos-desk/1counter/releases">Releases</a> · <a href="#features">Features</a> · <a href="#installation">Install</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
@@ -22,17 +22,17 @@
 
 ### 01 · Effortless counting
 
-Count directly from the dashboard. Adjust by presets or a custom amount, and track daily goals and lifetime totals.
+Count in one tap on the dashboard. Adjust by preset or custom amounts in the detail view, switch between daily and all-time counts, and track daily goals.
 
 ### 02 · Count from your home screen
 
-Add 2×2, 4×2, or 4×4 Android widgets. Display a category or a counter and adjust counts directly in compatible layouts.
+Count from your home screen without opening the app on supported widget layouts. Choose a 2×2, 4×2, or 4×4 widget with a single counter, multiple counters, or category filters.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/counting-dark.webp">
     <source media="(prefers-color-scheme: light)" srcset="docs/readme/counting-light.webp">
-    <img src="docs/readme/counting-light.webp" width="88%" alt="Actual detail crops of counter actions and home screen widgets">
+    <img src="docs/readme/counting-light.webp" width="100%" alt="Full screenshots of counter actions and home screen widgets">
   </picture>
 </p>
 
@@ -40,13 +40,13 @@ Add 2×2, 4×2, or 4×4 Android widgets. Display a category or a counter and adj
 
 ### 03 · See your progress
 
-Review activity logs, calendar heatmaps, cumulative trends, and statistics across counters.
+Every adjustment is logged. Explore calendar heatmaps, cumulative trends, and daily, weekly, or monthly statistics across counters.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/analytics-dark.webp">
     <source media="(prefers-color-scheme: light)" srcset="docs/readme/analytics-light.webp">
-    <img src="docs/readme/analytics-light.webp" width="100%" alt="Actual detail crops: counter trends, monthly heatmap, activity log">
+    <img src="docs/readme/analytics-light.webp" width="100%" alt="Full screenshots: counter trends, monthly heatmap, activity log">
   </picture>
 </p>
 
@@ -55,15 +55,15 @@ Review activity logs, calendar heatmaps, cumulative trends, and statistics acros
 
 ### 04 · Stay organized
 
-Organize counters with categories, search, colors and emoji. Reorder by dragging and archive completed activities.
+Find counters by category or search, reorder them with drag and drop, and archive inactive counters without losing their history.
 
 ### 05 · Make it yours
 
-Choose light, dark, or system themes. Set a color, daily goal, primary count, and dashboard visibility for each counter.
+Choose a color, emoji, daily goal, and dashboard display for each counter. Switch between light, dark, and system themes.
 
 ### 06 · Your data, your control
 
-Count offline without an account. Export local JSON backups and restore compatible backups from the previous app.
+Count offline without signing up. Keep your data on your device, export and restore JSON backups, and migrate compatible v2 backups from the previous app.
 
 <details>
 <summary>Watch the Android demos</summary>
@@ -100,9 +100,9 @@ Count offline without an account. Export local JSON backups and restore compatib
 
 ## Use cases
 
-**Daily habits** · Water, stretching　　**Learning & focus** · Reading, focus sessions
+**Daily habits** · Glasses of water, stretches　　**Learning & focus** · Reading sessions, focus sessions
 
-**Fitness** · Sets, practice　　**Work & creativity** · Tasks, ideas
+**Fitness** · Workout sets, repetitions　　**Work & creativity** · Completed tasks, ideas
 
 ## Light and dark
 
@@ -110,7 +110,7 @@ Count offline without an account. Export local JSON backups and restore compatib
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/themes-dark.webp">
     <source media="(prefers-color-scheme: light)" srcset="docs/readme/themes-light.webp">
-    <img src="docs/readme/themes-light.webp" width="88%" alt="Detail crops of the same dashboard in light and dark themes">
+    <img src="docs/readme/themes-light.webp" width="100%" alt="Full screenshots of the same dashboard in light and dark themes">
   </picture>
 </p>
 
@@ -120,36 +120,41 @@ Count offline without an account. Export local JSON backups and restore compatib
 ## Installation
 
 - Android 7.0 (API 24) or later. The app interface is currently in Simplified Chinese.
-- Source version: 1.0.3. No public APK is available yet. Build from source or follow [GitHub Releases](https://github.com/leos-desk/1counter/releases).
-- Add a widget from Settings → Add to home screen, or from your launcher's widget picker if in-app pinning is unavailable.
+- Version: 1.0.3 (7003). No public APK was available on GitHub as of December 7, 2026. Build from source or check [GitHub Releases](https://github.com/leos-desk/1counter/releases) for future downloads.
+- Getting started: create a counter, give it a name, and optionally set a category, color, and daily goal. Start counting from the dashboard.
+- Widgets: use Settings → Add to home screen or your launcher's widget picker. Available layouts depend on the launcher and widget size, among other factors. In-app pinning requires Android 8.0+ and launcher support.
 
 ## Data and privacy
 
-The app runs offline and stores counters, categories, and logs on the device. There is no account system or in-app cloud sync. Android system backups depend on device settings.
+Counters, categories, logs, and settings are stored in the app's private directory. The app and its widgets share the same local counting data. There is no account system or in-app cloud sync. Android system backups and device transfers depend on device settings.
 
-Export an unencrypted v2 JSON file from Settings → Export local backup. Restore a compatible file from Settings → Restore from local backup. Restore replaces current data; export your existing data first.
+**Backup and migration:** Use Settings → Export local backup to save a v2 JSON file. You can also export a compatible backup from the previous app. Select the file in Settings → Restore from local backup and confirm.
+
+Backup files are unencrypted and do not include widget instance settings or the selected dashboard sort mode. Restoring replaces current data; export your existing data first.
 
 ## Development
 
 Built with Flutter / Dart and native Android widgets in Kotlin.
 
-Environment: Flutter 3.47.1, Dart 3.13.1, Java 17, Android SDK 36.
+Verified build environment: Flutter 3.47.1, Dart 3.13.1, Java 17, Android SDK 36.
 
 ```sh
+git clone https://github.com/leos-desk/1counter.git
+cd 1counter
 flutter pub get
 flutter analyze
 flutter test
 flutter build apk --release --target-platform android-arm64,android-x64
 ```
 
-The current build configuration uses debug signing. Application ID: `cn.leosdesk.onecounter.rebuild`.
+Build output: `build/app/outputs/flutter-apk/app-release.apk`. The current configuration uses debug signing for test installations. Application ID: `cn.leosdesk.onecounter.rebuild`.
 
 Feedback and suggestions are welcome via [Issues](https://github.com/leos-desk/1counter/issues).
 
 ## About
 
-1Counter was rebuilt using the previous Android app's interface, interactions, and exported backups as references. The previous beta status check and anonymous analytics are not included.
+After the original data was lost, 1Counter was rebuilt in Flutter using the previous Android app's interface, interactions, and exported backups as references. The previous remote beta status check and anonymous analytics are not included.
 
 Developer: [@leo的课桌](https://github.com/leos-desk) · [leosdesk.cn](https://leosdesk.cn)
 
-No license has been declared in the repository yet.
+The source code is publicly accessible. No repository license has been declared yet.
