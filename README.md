@@ -120,7 +120,7 @@ Count offline without signing up. Keep your data on your device, export and rest
 ## Installation
 
 - Android 7.0 (API 24) or later. The app interface is currently in Simplified Chinese.
-- Version: 1.0.3 (7003). No public APK was available on GitHub as of December 7, 2026. Build from source or check [GitHub Releases](https://github.com/leos-desk/1counter/releases) for future downloads.
+- v1.0.3 (7003) is available. [GitHub Release](https://github.com/leos-desk/1counter/releases/tag/v1.0.3) · [Download APK](https://github.com/leos-desk/1counter/releases/download/v1.0.3/1counter-1.0.3-7003-android.apk)
 - Getting started: create a counter, give it a name, and optionally set a category, color, and daily goal. Start counting from the dashboard.
 - Widgets: use Settings → Add to home screen or your launcher's widget picker. Available layouts depend on the launcher and widget size, among other factors. In-app pinning requires Android 8.0+ and launcher support.
 

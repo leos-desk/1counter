@@ -120,7 +120,7 @@
 ## 下载安装
 
 - Android 7.0（API 24）及以上。应用界面目前为简体中文。
-- 版本：1.0.3（7003）。截至 2026-12-07，GitHub 尚无公开 APK；可自行构建，或查看 [GitHub Releases](https://github.com/leos-desk/1counter/releases) 获取后续发布信息。
+- v1.0.3（7003）已发布。[GitHub Release](https://github.com/leos-desk/1counter/releases/tag/v1.0.3) · [直接下载 APK](https://github.com/leos-desk/1counter/releases/download/v1.0.3/1counter-1.0.3-7003-android.apk)
 - 首次使用：新建计数器，填写名称，按需设置分类、颜色和每日目标，即可在首页计数。
 - 桌面小组件：通过「设置 → 添加到桌面」或系统小组件面板添加。可用布局取决于启动器、尺寸等条件；应用内固定需要 Android 8.0+ 与启动器支持。
 
