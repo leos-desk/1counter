@@ -232,6 +232,9 @@ class CounterSettings extends StatelessWidget {
             Icons.update,
             '更新说明',
             '$appVersion · $appBuild\n\n'
+                '• 在设置中开启「首页优先显示总计数」，首页大数字会显示累计次数，下方仍可查看今日计数。\n'
+                '• 在分类的三点菜单中选择「设为首页」，重启后会自动打开该分类。可在同一菜单取消。\n\n'
+                '1.0.3 · 7003\n\n'
                 '这是 1counter 在原始数据丢失后重建的版本。'
                 '如果保留了旧版导出的 v2 JSON 备份，可在「设置 → 从本地备份恢复」迁移计数器和日志。\n\n'
                 '桌面小组件\n'

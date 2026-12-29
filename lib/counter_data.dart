@@ -6,11 +6,11 @@ import 'package:characters/characters.dart';
 
 const appVersion = String.fromEnvironment(
   'FLUTTER_BUILD_NAME',
-  defaultValue: '1.0.3',
+  defaultValue: '1.0.4',
 );
 const appBuild = String.fromEnvironment(
   'FLUTTER_BUILD_NUMBER',
-  defaultValue: '7003',
+  defaultValue: '7004',
 );
 
 final _emojiPattern = RegExp(
