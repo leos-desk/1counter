@@ -126,6 +126,7 @@ class CounterSettings extends StatelessWidget {
     data.counters.clear();
     data.categories.clear();
     data.categoryInfo.clear();
+    data.homeCategory = null;
     save();
     showMessage(context, '已清空全部数据');
   }
@@ -167,6 +168,16 @@ class CounterSettings extends StatelessWidget {
           value: data.haptics,
           onChanged: (value) {
             data.haptics = value;
+            save();
+          },
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.numbers),
+          title: const Text('首页优先显示总计数'),
+          subtitle: const Text('大数字显示累计计数，跨天继续累加'),
+          value: data.homeTotalAsPrimary,
+          onChanged: (value) {
+            data.homeTotalAsPrimary = value;
             save();
           },
         ),

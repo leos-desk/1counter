@@ -5,6 +5,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:onecounter/counter_data.dart';
 
 void main() {
+  test('reloads home preferences and follows category changes', () async {
+    final directory = await Directory.systemTemp.createTemp('onecounter-test-');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/counters.json');
+    final data = CounterData(file)
+      ..addCategory('健康', 0xff174fad)
+      ..addCategory('学习', 0xff6b8fac)
+      ..homeTotalAsPrimary = true
+      ..homeCategory = '健康';
+    data.renameCategory('健康', '日常', 0xff174fad);
+    await data.save();
+    final reopened = CounterData(file);
+    await reopened.load();
+    expect(reopened.homeTotalAsPrimary, isTrue);
+    expect(reopened.homeCategory, '日常');
+
+    reopened.removeCategory('日常', moveTo: '学习');
+    expect(reopened.homeCategory, '学习');
+    reopened.removeCategory('学习');
+    expect(reopened.homeCategory, isNull);
+  });
+
   test('preserves one complete emoji and keeps legacy names intact', () {
     for (final emoji in ['💧', '🏃🏽‍♀️', '🇨🇳', '1️⃣', '👨‍👩‍👧‍👦']) {
       expect(counterEmoji(emoji), emoji);

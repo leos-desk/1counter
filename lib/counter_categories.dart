@@ -32,7 +32,7 @@ Future<({String? name})?> _showCounterCategories(
   ),
 );
 
-enum _CategoryAction { edit, up, down, merge, delete }
+enum _CategoryAction { toggleHome, edit, up, down, merge, delete }
 
 class _CategorySidebar extends StatefulWidget {
   const _CategorySidebar({
@@ -148,6 +148,11 @@ class _CategorySidebarState extends State<_CategorySidebar> {
     final index = data.categories.indexOf(name);
     if (index < 0) return;
     switch (action) {
+      case _CategoryAction.toggleHome:
+        final useAsHome = data.homeCategory != name;
+        data.homeCategory = useAsHome ? name : null;
+        changed();
+        if (useAsHome) widget.onSelect(name);
       case _CategoryAction.edit:
         edit(name);
       case _CategoryAction.up:
@@ -274,6 +279,12 @@ class _CategorySidebarState extends State<_CategorySidebar> {
                           onSelected: (value) => action(value, name),
                           icon: const Icon(Icons.more_horiz, size: 20),
                           itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: _CategoryAction.toggleHome,
+                              child: Text(
+                                data.homeCategory == name ? '取消首页分类' : '设为首页',
+                              ),
+                            ),
                             const PopupMenuItem(
                               value: _CategoryAction.edit,
                               child: Text('编辑'),

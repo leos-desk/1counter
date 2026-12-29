@@ -238,6 +238,8 @@ class CounterData {
   int theme = 0;
   int sort = 0;
   bool haptics = true;
+  bool homeTotalAsPrimary = false;
+  String? homeCategory;
   Future<void> _pendingWrite = Future.value();
   int _widgetRevision = 0;
   int _replacement = 0;
@@ -263,6 +265,8 @@ class CounterData {
     categoryInfo = imported.categoryInfo;
     theme = imported.theme;
     haptics = imported.haptics;
+    homeTotalAsPrimary = imported.homeTotalAsPrimary;
+    homeCategory = imported.homeCategory;
     _replacement++;
   }
 
@@ -278,12 +282,14 @@ class CounterData {
     info.color = color;
     categories[index] = name;
     categoryInfo[name] = info;
+    if (homeCategory == previous) homeCategory = name;
     if (previous != name) _assignCategory(previous, name);
   }
 
   void removeCategory(String name, {String? moveTo}) {
     if (!categories.remove(name)) return;
     categoryInfo.remove(name);
+    if (homeCategory == name) homeCategory = moveTo;
     _assignCategory(name, moveTo);
   }
 
@@ -364,6 +370,9 @@ class CounterData {
         'theme_seed_color': 0xff0b63f6,
         'default_counter_color': 0xff0b63f6,
         'haptic_enabled': haptics ? 1 : 0,
+        'home_total_as_primary': homeTotalAsPrimary ? 1 : 0,
+        if (categoryInfo[homeCategory] case final info?)
+          'home_category_id': info.id,
         'backup_version': 1,
         'first_day_of_week': 1,
         'beta_notice_acknowledged': 1,
@@ -415,6 +424,8 @@ class CounterData {
       _ => 0,
     };
     haptics = settings['haptic_enabled'] != 0;
+    homeTotalAsPrimary = settings['home_total_as_primary'] == 1;
+    homeCategory = categoryNames[settings['home_category_id']];
     categories = categoryNames.values.toSet().toList();
     categoryInfo = {
       for (final row in categoryRows)

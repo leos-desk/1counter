@@ -6,6 +6,73 @@ import 'package:onecounter/counter_data.dart';
 import 'package:onecounter/main.dart';
 
 void main() {
+  testWidgets('sets and clears the startup category from the folder menu', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 667);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final file = File('unused.json');
+    final data = CounterData(file)
+      ..addCategory('健康', 0xff174fad)
+      ..addCategory('学习', 0xff6b8fac);
+    final now = DateTime.now();
+    data.counters.addAll([
+      Counter(id: 'a', name: '喝水', category: '健康', created: now),
+      Counter(id: 'b', name: '阅读', category: '学习', created: now),
+    ]);
+    var saved = data.backup();
+    CounterData reopen() => CounterData(file)..importData(saved);
+    Future<void> openApp(CounterData current) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CounterHome(
+            current,
+            () => saved = current.backup(),
+            key: ObjectKey(current),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> sidebar() async {
+      await tester.tap(find.byTooltip('展开分类'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> menu(String label) async {
+      await tester.tap(find.byTooltip('管理 健康'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await openApp(data);
+    await sidebar();
+    await menu('设为首页');
+    expect(find.text('喝水'), findsOneWidget);
+    expect(find.text('阅读'), findsNothing);
+
+    await sidebar();
+    await tester.tap(find.text('学习'));
+    await tester.pumpAndSettle();
+    expect(find.text('阅读'), findsOneWidget);
+    await openApp(reopen());
+    expect(find.text('喝水'), findsOneWidget);
+    expect(find.text('阅读'), findsNothing);
+
+    await sidebar();
+    await menu('取消首页分类');
+    expect(find.byTooltip('关闭分类'), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭分类'));
+    await tester.pumpAndSettle();
+    await openApp(reopen());
+    expect(find.text('喝水'), findsOneWidget);
+    expect(find.text('阅读'), findsOneWidget);
+  });
+
   testWidgets('sorts, renames and removes categories through the sidebar', (
     tester,
   ) async {

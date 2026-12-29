@@ -374,7 +374,7 @@ class CounterHome extends StatefulWidget {
 class _CounterHomeState extends State<CounterHome> {
   final search = TextEditingController();
   int tab = 0;
-  String? category;
+  late String? category = data.homeCategory;
   CounterData get data => widget.data;
 
   @override
@@ -696,6 +696,11 @@ class _CounterHomeState extends State<CounterHome> {
     final palette = Theme.of(context).colorScheme;
     final color = Color(counter.color);
     final count = counter.on(today);
+    final todayCount = counter.goal == null
+        ? '$count'
+        : '$count/${counter.goal}';
+    final totalAsPrimary = data.homeTotalAsPrimary;
+    final total = totalAsPrimary || counter.showTotal ? counter.total : null;
     return Column(
       children: [
         SizedBox(
@@ -730,9 +735,10 @@ class _CounterHomeState extends State<CounterHome> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text(
-                              counter.goal == null
-                                  ? '$count'
-                                  : '$count/${counter.goal}',
+                              totalAsPrimary ? '$total' : todayCount,
+                              semanticsLabel: totalAsPrimary
+                                  ? '总计 $total'
+                                  : null,
                               style: TextStyle(
                                 color: color,
                                 fontWeight: FontWeight.w700,
@@ -740,9 +746,9 @@ class _CounterHomeState extends State<CounterHome> {
                                 height: 1.05,
                               ),
                             ),
-                            if (counter.showTotal)
+                            if (total != null)
                               Text(
-                                '总计 ${counter.total}',
+                                totalAsPrimary ? '今日 $todayCount' : '总计 $total',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: palette.onSurfaceVariant,
