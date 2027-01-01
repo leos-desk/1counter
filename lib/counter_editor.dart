@@ -390,6 +390,21 @@ class _CounterEditorState extends State<CounterEditor> {
 String hexColor(Color color) =>
     '#${(color.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
+const counterColorPresets = [
+  ('蓝', Color(0xff0b63f6)),
+  ('靛蓝', Color(0xff4f46e5)),
+  ('紫', Color(0xff9333ea)),
+  ('玫红', Color(0xffdb2777)),
+  ('红', Color(0xffdc2626)),
+  ('橙', Color(0xffea580c)),
+  ('琥珀', Color(0xffca8a04)),
+  ('黄绿', Color(0xff65a30d)),
+  ('绿', Color(0xff16a34a)),
+  ('青绿', Color(0xff0d9488)),
+  ('青', Color(0xff0891b2)),
+  ('灰蓝', Color(0xff64748b)),
+];
+
 Future<Color?> enterHexColor(BuildContext context, Color current) {
   var value = hexColor(current);
   return showDialog<Color>(
@@ -441,74 +456,111 @@ Future<Color?> chooseColor(BuildContext context, Color current) {
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, refresh) => AlertDialog(
+        scrollable: true,
         title: const Text('选择颜色'),
         content: SizedBox(
           width: 280,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              LayoutBuilder(
-                builder: (context, box) {
-                  const height = 190.0;
-                  void update(Offset point) {
-                    refresh(() {
-                      hsv = hsv
-                          .withSaturation(
-                            (point.dx / box.maxWidth).clamp(0.0, 1.0),
-                          )
-                          .withValue((1 - point.dy / height).clamp(0.0, 1.0));
-                    });
-                  }
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [
+                    for (final (name, preset) in counterColorPresets)
+                      Semantics(
+                        selected: hsv.toColor().toARGB32() == preset.toARGB32(),
+                        child: IconButton(
+                          tooltip: '$name ${hexColor(preset)}',
+                          onPressed: () =>
+                              refresh(() => hsv = HSVColor.fromColor(preset)),
+                          icon: CircleAvatar(
+                            radius: 15,
+                            backgroundColor: preset,
+                            child: hsv.toColor().toARGB32() == preset.toARGB32()
+                                ? const Icon(
+                                    Icons.check,
+                                    size: 18,
+                                    color: Colors.white,
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 190,
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    const height = 190.0;
+                    void update(Offset point) {
+                      refresh(() {
+                        hsv = hsv
+                            .withSaturation(
+                              (point.dx / box.maxWidth).clamp(0.0, 1.0),
+                            )
+                            .withValue((1 - point.dy / height).clamp(0.0, 1.0));
+                      });
+                    }
 
-                  return GestureDetector(
-                    onTapDown: (event) => update(event.localPosition),
-                    onPanUpdate: (event) => update(event.localPosition),
-                    child: SizedBox(
-                      height: height,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Colors.white,
-                                  hsv.withSaturation(1).withValue(1).toColor(),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Colors.transparent, Colors.black],
-                              ),
-                            ),
-                          ),
-                          Align(
-                            alignment: Alignment(
-                              hsv.saturation * 2 - 1,
-                              1 - hsv.value * 2,
-                            ),
-                            child: Container(
-                              width: 16,
-                              height: 16,
+                    return GestureDetector(
+                      onTapDown: (event) => update(event.localPosition),
+                      onPanUpdate: (event) => update(event.localPosition),
+                      child: SizedBox(
+                        height: height,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            DecoratedBox(
                               decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 2,
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Colors.white,
+                                    hsv
+                                        .withSaturation(1)
+                                        .withValue(1)
+                                        .toColor(),
+                                  ],
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Colors.transparent, Colors.black],
+                                ),
+                              ),
+                            ),
+                            Align(
+                              alignment: Alignment(
+                                hsv.saturation * 2 - 1,
+                                1 - hsv.value * 2,
+                              ),
+                              child: Container(
+                                width: 16,
+                                height: 16,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
               Slider(
                 value: hsv.hue,
@@ -518,6 +570,16 @@ Future<Color?> chooseColor(BuildContext context, Color current) {
                 onChanged: (hue) => refresh(() => hsv = hsv.withHue(hue)),
               ),
               Text('当前颜色 ${hexColor(hsv.toColor())}'),
+              TextButton.icon(
+                icon: const Icon(Icons.tag, size: 18),
+                label: const Text('输入色号'),
+                onPressed: () async {
+                  final selected = await enterHexColor(context, hsv.toColor());
+                  if (selected != null && context.mounted) {
+                    refresh(() => hsv = HSVColor.fromColor(selected));
+                  }
+                },
+              ),
             ],
           ),
         ),
