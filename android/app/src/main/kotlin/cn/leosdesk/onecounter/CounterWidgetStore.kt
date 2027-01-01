@@ -37,6 +37,9 @@ internal class WidgetSnapshot(body: JSONObject?) {
 
     init {
         val categoryIds = categories.mapTo(mutableSetOf()) { it.id }
+        val categoryColors = body?.getJSONArray("categories")?.objects()
+            ?.associate { it.getString("id") to it.optLong("color", 0xff0b63f6L).toInt() }
+            .orEmpty()
         val day = widgetDate(Date())
         val amounts = mutableMapOf<String, Long>()
         body?.getJSONArray("logs")?.objects()?.forEach { event ->
@@ -53,10 +56,13 @@ internal class WidgetSnapshot(body: JSONObject?) {
                 val name = row.getString("name")
                 val emoji = (row.opt("emoji") as? String)?.takeIf { it.isNotBlank() }
                 val displayName = if (emoji == null) name else "$emoji $name"
+                val categoryId = (row.opt("category_id") as? String)?.takeIf { it in categoryIds }
+                val ownColor = row.optLong("color", 0xff0b63f6L).toInt()
+                val color = if (row.optBoolean("follow_category_color", false) ||
+                    row.optInt("follow_category_color", 0) == 1) categoryColors[categoryId] ?: ownColor else ownColor
                 WidgetCounter(
                     id, displayName, amounts[id] ?: 0, row.optInt("show_on_dashboard", 1) != 0,
-                    row.optLong("color", 0xff0b63f6L).toInt(),
-                    (row.opt("category_id") as? String)?.takeIf { it in categoryIds },
+                    color, categoryId,
                 )
             }?.toList().orEmpty()
     }

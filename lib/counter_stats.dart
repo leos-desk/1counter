@@ -285,7 +285,11 @@ class _CounterStatsState extends State<CounterStats> {
         final slices = pieByCounter
             ? [
                 for (final e in totals.entries)
-                  (e.key.displayName, e.value, Color(e.key.color)),
+                  (
+                    e.key.displayName,
+                    e.value,
+                    Color(widget.data.effectiveColor(e.key)),
+                  ),
               ]
             : [
                 for (final (i, e) in grouped.entries.indexed)

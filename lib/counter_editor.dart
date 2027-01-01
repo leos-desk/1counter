@@ -188,6 +188,7 @@ class _CounterEditorState extends State<CounterEditor> {
   late Color color = Color(
     widget.counter?.color ?? defaultCounterColor.toARGB32(),
   );
+  late bool followCategoryColor = widget.counter?.followCategoryColor ?? false;
   late bool showTotal = widget.counter?.showTotal ?? true;
   late bool showHome = widget.counter?.showHome ?? true;
   bool advanced = false;
@@ -210,6 +211,7 @@ class _CounterEditorState extends State<CounterEditor> {
       ..goal = int.tryParse(goal.text.trim())
       ..category = category
       ..color = color.toARGB32()
+      ..followCategoryColor = followCategoryColor
       ..showTotal = showTotal
       ..showHome = showHome
       ..updated = now;
@@ -312,7 +314,15 @@ class _CounterEditorState extends State<CounterEditor> {
                     : null,
               ),
               const SizedBox(height: 16),
-              const Text('颜色', style: TextStyle(fontWeight: FontWeight.w500)),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('跟随分类颜色'),
+                subtitle: const Text('分类颜色变更时同步更新，未分类时使用自选颜色'),
+                value: followCategoryColor,
+                onChanged: (value) =>
+                    setState(() => followCategoryColor = value),
+              ),
+              const Text('自选颜色', style: TextStyle(fontWeight: FontWeight.w500)),
               const SizedBox(height: 10),
               Row(
                 children: [

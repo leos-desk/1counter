@@ -100,6 +100,7 @@ class Counter {
     this.category,
     this.goal,
     this.color = 0xff0b63f6,
+    this.followCategoryColor = false,
     this.showTotal = true,
     this.totalAsPrimary = false,
     this.showHome = true,
@@ -117,6 +118,7 @@ class Counter {
   String? category;
   int? goal;
   int color;
+  bool followCategoryColor;
   bool showTotal;
   bool totalAsPrimary;
   bool showHome;
@@ -172,6 +174,7 @@ class Counter {
     if (emoji != null) 'emoji': emoji,
     'category_id': categories[category]?.id,
     'color': color,
+    'follow_category_color': followCategoryColor,
     'target_value': goal,
     'created_at': created.toIso8601String(),
     'updated_at': updated.toIso8601String(),
@@ -201,6 +204,9 @@ class Counter {
       category: categoryNames[json['category_id']],
       goal: target != null && target > 0 ? target : null,
       color: json['color'] as int? ?? 0xff0b63f6,
+      followCategoryColor:
+          json['follow_category_color'] == true ||
+          json['follow_category_color'] == 1,
       showTotal: json['show_total'] != 0,
       totalAsPrimary: json['total_as_primary'] == 1,
       showHome: json['show_on_dashboard'] != 0,
@@ -269,6 +275,12 @@ class CounterData {
     homeCategory = imported.homeCategory;
     _replacement++;
   }
+
+  int effectiveColor(Counter counter) =>
+      (counter.followCategoryColor
+          ? categoryInfo[counter.category]?.color
+          : null) ??
+      counter.color;
 
   void addCategory(String name, int color) {
     categories.add(name);

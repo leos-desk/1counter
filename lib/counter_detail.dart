@@ -12,7 +12,7 @@ class CounterDetail extends StatefulWidget {
 
 class _CounterDetailState extends State<CounterDetail> {
   Counter get counter => widget.counter;
-  Color get color => Color(counter.color);
+  Color get color => Color(widget.data.effectiveColor(counter));
 
   void adjust(int delta, {String? kind}) {
     recordChange(widget.data, counter, delta, kind: kind);
@@ -122,7 +122,7 @@ class _CounterDetailState extends State<CounterDetail> {
         body: TabBarView(
           children: [
             operations(context),
-            CounterHistory(counter),
+            CounterHistory(counter, widget.data),
             logs(context),
           ],
         ),
@@ -153,7 +153,9 @@ class _CounterDetailState extends State<CounterDetail> {
             hint: totalAsPrimary ? '切换为今日计数' : '切换为总计数',
             child: TextButton(
               onPressed: () {
-                setState(() => counter.totalAsPrimary = !counter.totalAsPrimary);
+                setState(
+                  () => counter.totalAsPrimary = !counter.totalAsPrimary,
+                );
                 widget.save();
               },
               style: TextButton.styleFrom(
@@ -369,8 +371,9 @@ String shortDay(DateTime date) =>
     '${date.month}/${date.day}(${'一二三四五六日'[date.weekday - 1]})';
 
 class CounterHistory extends StatefulWidget {
-  const CounterHistory(this.counter, {super.key});
+  const CounterHistory(this.counter, this.data, {super.key});
   final Counter counter;
+  final CounterData data;
 
   @override
   State<CounterHistory> createState() => _CounterHistoryState();
@@ -384,7 +387,7 @@ class _CounterHistoryState extends State<CounterHistory> {
     final now = DateTime.now();
     final counter = widget.counter;
     final daily = counter.daily;
-    final color = Color(counter.color);
+    final color = Color(widget.data.effectiveColor(counter));
     final dates = List.generate(
       30,
       (i) => DateTime(now.year, now.month, now.day - 29 + i),

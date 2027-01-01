@@ -5,6 +5,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:onecounter/counter_data.dart';
 
 void main() {
+  test('follows category colors without losing the custom color', () {
+    final data = CounterData(File('unused.json'))
+      ..addCategory('健康', 0xff174fad);
+    final counter = Counter(
+      id: 'a',
+      name: '喝水',
+      created: DateTime(2026),
+      category: '健康',
+      color: 0xff112233,
+      followCategoryColor: true,
+    );
+    data.counters.add(counter);
+    expect(data.effectiveColor(counter), 0xff174fad);
+    data.renameCategory('健康', '健康', 0xff445566);
+    expect(data.effectiveColor(counter), 0xff445566);
+    final restored = CounterData(File('unused.json'))
+      ..importData(data.backup());
+    final copy = restored.counters.single;
+    expect(copy.followCategoryColor, isTrue);
+    expect(restored.effectiveColor(copy), 0xff445566);
+    copy.followCategoryColor = false;
+    expect(restored.effectiveColor(copy), 0xff112233);
+    copy.followCategoryColor = true;
+    restored.removeCategory('健康');
+    expect(restored.effectiveColor(copy), 0xff112233);
+    final legacy = data.backup();
+    ((legacy['counters'] as List).single as Map).remove(
+      'follow_category_color',
+    );
+    restored.importData(legacy);
+    expect(restored.counters.single.followCategoryColor, isFalse);
+  });
+
   test('reloads home preferences and follows category changes', () async {
     final directory = await Directory.systemTemp.createTemp('onecounter-test-');
     addTearDown(() => directory.delete(recursive: true));

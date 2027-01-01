@@ -376,7 +376,7 @@ class _ArchivePageState extends State<ArchivePage> {
                     ListTile(
                       leading: Icon(
                         Icons.archive_outlined,
-                        color: Color(counter.color),
+                        color: Color(widget.data.effectiveColor(counter)),
                       ),
                       title: Text(counter.displayName),
                       subtitle: Text('总计 ${counter.total}'),

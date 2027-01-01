@@ -694,7 +694,7 @@ class _CounterHomeState extends State<CounterHome> {
     Widget Function(Widget) wrap,
   ) {
     final palette = Theme.of(context).colorScheme;
-    final color = Color(counter.color);
+    final color = Color(data.effectiveColor(counter));
     final count = counter.on(today);
     final todayCount = counter.goal == null
         ? '$count'
